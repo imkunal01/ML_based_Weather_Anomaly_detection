@@ -1,181 +1,339 @@
 {% extends 'detector/base.html' %}
 
-{% block title %}Dashboard - Weather Anomaly Detection{% endblock %}
+{% block title %}Dashboard — WeatherSense AI{% endblock %}
+
+{% block extra_head %}
+<style>
+    .control-pill-group {
+        background: var(--bg-subtle);
+        padding: 4px;
+        border-radius: 12px;
+        border: 1px solid var(--border-color);
+        display: inline-flex;
+        gap: 4px;
+        flex-wrap: wrap;
+    }
+
+    .pill-btn {
+        border: none;
+        background: transparent;
+        color: var(--text-muted);
+        font-size: 0.82rem;
+        font-weight: 600;
+        padding: 0.42rem 0.85rem;
+        border-radius: 9px;
+        cursor: pointer;
+        transition: all 0.22s ease;
+    }
+
+    .pill-btn:hover {
+        color: var(--text-main);
+    }
+
+    .pill-btn.active {
+        background: var(--primary);
+        color: #fff;
+        box-shadow: 0 4px 12px rgba(79, 70, 229, 0.28);
+    }
+
+    .progress-thin {
+        height: 6px;
+        border-radius: 999px;
+        background: var(--bg-subtle);
+        overflow: hidden;
+    }
+
+    .progress-thin-bar {
+        height: 100%;
+        border-radius: 999px;
+        transition: width 1s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .empty-hero {
+        background: radial-gradient(circle at top right, rgba(79, 70, 229, 0.08), transparent 60%);
+    }
+
+    .row-anomaly-highlight {
+        background: rgba(239, 68, 68, 0.05) !important;
+    }
+
+    .inspector-metric-box {
+        background: var(--bg-subtle);
+        border: 1px solid var(--border-color);
+        border-radius: 12px;
+        padding: 0.85rem;
+        text-align: center;
+    }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+<!-- Top Header & Live Interactive Controls -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 animate-fade-up" style="--delay: 0ms;">
     <div>
-        <h2 class="fw-bold mb-1 text-dark">Real-Time Anomaly Detection Dashboard</h2>
-        <p class="text-muted mb-0">Automatic Weather Station (AWS) sensor monitoring & anomaly scoring</p>
+        <div class="d-flex align-items-center gap-2 mb-1">
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1">
+                <i class="bi bi-broadcast me-1"></i> {{ batch_name }}
+            </span>
+        </div>
+        <h2 class="fw-extrabold mb-0">Weather Anomaly Analytics</h2>
+        <p class="text-muted small mb-0">Interactive time-series telemetry, multi-sensor diagnostics & live model switching</p>
     </div>
-    <div class="d-flex gap-2 align-items-center mt-3 mt-md-0">
-        <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 rounded-pill">
-            <i class="bi bi-cpu me-1"></i> Active Model: <strong>{{ current_model }}</strong>
-        </span>
-        <a href="{% url 'upload' %}" class="btn btn-sm btn-outline-primary rounded-pill px-3">
-            <i class="bi bi-upload me-1"></i> Change Dataset
+
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        {% if total_count > 0 %}
+        <!-- Quick 1-Click Model Switcher right on Dashboard -->
+        <form method="post" action="{% url 'switch_model' %}" class="d-flex align-items-center gap-2 js-show-loader">
+            {% csrf_token %}
+            <div class="control-pill-group">
+                <button type="submit" name="model_choice" value="iforest"
+                    class="pill-btn {% if 'Isolation' in current_model %}active{% endif %}"
+                    title="Switch to Isolation Forest">
+                    <i class="bi bi-tree-fill me-1"></i> Isolation Forest
+                </button>
+                <button type="submit" name="model_choice" value="lstm"
+                    class="pill-btn {% if 'LSTM' in current_model %}active{% endif %}"
+                    title="Switch to LSTM Sequence Detector">
+                    <i class="bi bi-activity me-1"></i> LSTM Sequence
+                </button>
+            </div>
+        </form>
+
+        <div class="dropdown">
+            <button class="btn btn-outline-secondary rounded-3 btn-sm px-3 py-2 dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                <i class="bi bi-download me-1"></i> Export
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow border-0 rounded-3">
+                <li><a class="dropdown-item" href="{% url 'export_csv' %}?scope=anomalies"><i class="bi bi-exclamation-triangle text-danger me-2"></i>Anomalies Only (.csv)</a></li>
+                <li><a class="dropdown-item" href="{% url 'export_csv' %}?scope=all"><i class="bi bi-table text-primary me-2"></i>Full Dataset (.csv)</a></li>
+            </ul>
+        </div>
+        {% endif %}
+
+        <a href="{% url 'upload' %}" class="btn btn-modern-primary btn-sm px-3 py-2">
+            <i class="bi bi-cloud-arrow-up me-1"></i> Upload / Demo
         </a>
     </div>
 </div>
 
-<!-- Key Stat Cards -->
+<!-- Animated KPI Cards -->
 <div class="row g-3 mb-4">
-    <div class="col-12 col-sm-6 col-xl-3">
-        <div class="modern-card stat-card">
+    <div class="col-12 col-sm-6 col-xl-3 animate-fade-up" style="--delay: 60ms;">
+        <div class="modern-card modern-card-hover stat-card h-100" style="--card-accent: #4f46e5;">
             <div class="d-flex justify-content-between align-items-center">
                 <span class="stat-label">Total Readings</span>
                 <div class="stat-icon bg-primary-subtle text-primary">
-                    <i class="bi bi-database"></i>
+                    <i class="bi bi-database-fill"></i>
                 </div>
             </div>
-            <div class="stat-val text-dark">{{ total_count }}</div>
-            <div class="small text-muted mt-1"><i class="bi bi-clock me-1"></i>Hourly AWS telemetry</div>
+            <div class="stat-val js-count-up" data-target="{{ total_count }}" data-decimals="0">{{ total_count }}</div>
+            <div class="small text-muted mt-2"><i class="bi bi-clock-history me-1"></i>Hourly sensor records</div>
         </div>
     </div>
 
-    <div class="col-12 col-sm-6 col-xl-3">
-        <div class="modern-card stat-card">
+    <div class="col-12 col-sm-6 col-xl-3 animate-fade-up" style="--delay: 120ms;">
+        <div class="modern-card modern-card-hover stat-card h-100" style="--card-accent: #ef4444;">
             <div class="d-flex justify-content-between align-items-center">
-                <span class="stat-label">Anomalies Detected</span>
+                <span class="stat-label">Anomalies Flagged</span>
                 <div class="stat-icon bg-danger-subtle text-danger">
-                    <i class="bi bi-exclamation-triangle"></i>
+                    <i class="bi bi-exclamation-triangle-fill"></i>
                 </div>
             </div>
-            <div class="stat-val text-danger">{{ anomaly_count }}</div>
-            <div class="small text-muted mt-1"><span class="fw-semibold text-danger">{{ anomaly_percent }}%</span> of data flagged</div>
+            <div class="d-flex align-items-baseline gap-2">
+                <div class="stat-val text-danger js-count-up" data-target="{{ anomaly_count }}" data-decimals="0">{{ anomaly_count }}</div>
+                <span class="badge bg-danger-subtle text-danger rounded-pill">{{ anomaly_percent }}%</span>
+            </div>
+            <div class="progress-thin mt-2">
+                <div class="progress-thin-bar bg-danger" style="width: {{ anomaly_percent|floatformat:0 }}%;"></div>
+            </div>
         </div>
     </div>
 
-    <div class="col-12 col-sm-6 col-xl-3">
-        <div class="modern-card stat-card">
+    <div class="col-12 col-sm-6 col-xl-3 animate-fade-up" style="--delay: 180ms;">
+        <div class="modern-card modern-card-hover stat-card h-100" style="--card-accent: #10b981;">
             <div class="d-flex justify-content-between align-items-center">
-                <span class="stat-label">Normal Readings</span>
+                <span class="stat-label">Healthy Readings</span>
                 <div class="stat-icon bg-success-subtle text-success">
-                    <i class="bi bi-check-circle"></i>
+                    <i class="bi bi-shield-check"></i>
                 </div>
             </div>
-            <div class="stat-val text-success">{{ normal_count }}</div>
-            <div class="small text-muted mt-1">Within expected parameters</div>
+            <div class="stat-val text-success js-count-up" data-target="{{ normal_count }}" data-decimals="0">{{ normal_count }}</div>
+            <div class="small text-muted mt-2"><i class="bi bi-check2-all me-1 text-success"></i>Normal multivariate state</div>
         </div>
     </div>
 
-    <div class="col-12 col-sm-6 col-xl-3">
-        <div class="modern-card stat-card">
+    <div class="col-12 col-sm-6 col-xl-3 animate-fade-up" style="--delay: 240ms;">
+        <div class="modern-card modern-card-hover stat-card h-100" style="--card-accent: #f59e0b;">
             <div class="d-flex justify-content-between align-items-center">
-                <span class="stat-label">Avg Temperature</span>
+                <span class="stat-label">Mean Temperature</span>
                 <div class="stat-icon bg-warning-subtle text-warning">
                     <i class="bi bi-thermometer-half"></i>
                 </div>
             </div>
-            <div class="stat-val text-dark">{{ avg_temp }}°C</div>
-            <div class="small text-muted mt-1">Humidity: {{ avg_humidity }}% | Wind: {{ avg_wind }} km/h</div>
+            <div class="stat-val js-count-up" data-target="{{ avg_temp }}" data-decimals="1" data-suffix="°C">{{ avg_temp }}°C</div>
+            <div class="small text-muted mt-2">Humidity {{ avg_humidity }}% · Pressure {{ avg_pressure }} hPa</div>
         </div>
     </div>
 </div>
 
 {% if total_count == 0 %}
-<div class="modern-card p-5 text-center my-4">
+<!-- Interactive Empty State -->
+<div class="modern-card empty-hero p-5 text-center my-4 animate-fade-up" style="--delay: 300ms;">
     <div class="mb-3">
-        <i class="bi bi-cloud-arrow-up text-primary" style="font-size: 3.5rem;"></i>
+        <div class="d-inline-flex align-items-center justify-content-center rounded-4 bg-primary-subtle text-primary p-4">
+            <i class="bi bi-cloud-sun-fill" style="font-size: 3rem;"></i>
+        </div>
     </div>
-    <h4 class="fw-bold">No Weather Data Loaded</h4>
-    <p class="text-muted mx-auto" style="max-width: 500px;">
-        Upload a dataset CSV or quickly load our pre-configured evaluation datasets to visualize real-time anomaly detection.
+    <h3 class="fw-bold mb-2">Ready to Analyze Weather Telemetry</h3>
+    <p class="text-muted mx-auto mb-4" style="max-width: 540px;">
+        Upload your own sensor CSV file or jump straight into an interactive live demo using our clean holdout dataset or simulated sensor breakdown scenario.
     </p>
-    <div class="d-flex justify-content-center gap-3 mt-3">
-        <a href="{% url 'upload' %}" class="btn btn-modern-primary">
-            <i class="bi bi-upload me-2"></i>Go to Upload
-        </a>
-        <form method="post" action="{% url 'upload' %}">
+    <div class="d-flex flex-wrap justify-content-center gap-3">
+        <form method="post" action="{% url 'upload' %}" class="js-show-loader">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="load_faulty">
+            <input type="hidden" name="model_choice" value="iforest">
+            <button type="submit" class="btn btn-modern-primary px-4 py-2">
+                <i class="bi bi-bug-fill me-2"></i>Launch Fault Simulation Demo
+            </button>
+        </form>
+        <form method="post" action="{% url 'upload' %}" class="js-show-loader">
             {% csrf_token %}
             <input type="hidden" name="action" value="load_sample">
             <input type="hidden" name="model_choice" value="iforest">
-            <button type="submit" class="btn btn-outline-secondary px-4 py-2 rounded-3">
-                <i class="bi bi-play-circle me-1"></i>Quick Load Sample Data
+            <button type="submit" class="btn btn-outline-primary rounded-3 px-4 py-2">
+                <i class="bi bi-play-circle-fill me-2"></i>Load Clean Sample (200 Rows)
             </button>
         </form>
+        <a href="{% url 'single_predict' %}" class="btn btn-outline-secondary rounded-3 px-4 py-2">
+            <i class="bi bi-sliders me-2"></i>Open Live Simulator
+        </a>
     </div>
 </div>
 {% else %}
 
-<!-- Interactive Visualizations -->
+<!-- Main Chart Row -->
 <div class="row g-4 mb-4">
-    <div class="col-12 col-xl-8">
+    <div class="col-12 col-xl-8 animate-fade-up" style="--delay: 280ms;">
         <div class="modern-card p-4 h-100">
-            <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
                 <div>
-                    <h5 class="fw-bold mb-0">Telemetry Sensor Time-Series & Anomaly Flagging</h5>
-                    <small class="text-muted">Outliers isolated by the model are highlighted in vivid red</small>
+                    <h5 class="fw-bold mb-1">Interactive Telemetry Timeline</h5>
+                    <small class="text-muted"><i class="bi bi-hand-index-thumb me-1 text-primary"></i>Click any point on the chart to inspect full sensor diagnostics</small>
                 </div>
-                <div class="btn-group btn-group-sm" role="group">
-                    <button type="button" class="btn btn-outline-secondary active" id="btnShowTemp">Temperature</button>
-                    <button type="button" class="btn btn-outline-secondary" id="btnShowHumidity">Humidity</button>
-                    <button type="button" class="btn btn-outline-secondary" id="btnShowPressure">Pressure</button>
-                    <button type="button" class="btn btn-outline-secondary" id="btnShowWind">Wind</button>
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                    <div class="control-pill-group" id="metricSelector">
+                        <button type="button" class="pill-btn active" data-metric="temps" data-label="Temperature (°C)" data-color="#4f46e5">Temp</button>
+                        <button type="button" class="pill-btn" data-metric="humidities" data-label="Humidity (%)" data-color="#06b6d4">Humidity</button>
+                        <button type="button" class="pill-btn" data-metric="pressures" data-label="Pressure (hPa)" data-color="#8b5cf6">Pressure</button>
+                        <button type="button" class="pill-btn" data-metric="winds" data-label="Wind (km/h)" data-color="#f59e0b">Wind</button>
+                        <button type="button" class="pill-btn" data-metric="rains" data-label="Rainfall (mm)" data-color="#10b981">Rain</button>
+                    </div>
                 </div>
             </div>
-            <div style="height: 360px; position: relative;">
+
+            <!-- Window Zoom Controls -->
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom" style="border-color: var(--border-color) !important;">
+                <div class="d-flex align-items-center gap-2 small">
+                    <span class="text-muted fw-semibold">Window:</span>
+                    <div class="control-pill-group" id="windowSelector">
+                        <button type="button" class="pill-btn" data-window="50">Last 50</button>
+                        <button type="button" class="pill-btn" data-window="100">Last 100</button>
+                        <button type="button" class="pill-btn active" data-window="all">All ({{ total_count }})</button>
+                    </div>
+                </div>
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="toggleOnlyAnomalies">
+                    <label class="form-check-label small fw-semibold text-muted" for="toggleOnlyAnomalies">Emphasize Anomalies</label>
+                </div>
+            </div>
+
+            <div style="height: 350px; position: relative;">
                 <canvas id="timeSeriesChart"></canvas>
             </div>
         </div>
     </div>
 
-    <div class="col-12 col-xl-4">
+    <div class="col-12 col-xl-4 animate-fade-up" style="--delay: 340ms;">
         <div class="modern-card p-4 h-100 d-flex flex-column">
-            <h5 class="fw-bold mb-1">Anomaly Distribution</h5>
-            <small class="text-muted mb-3">Proportion of regular vs anomalous observations</small>
-            <div style="height: 240px; position: relative;" class="my-auto">
+            <h5 class="fw-bold mb-1">Detection Summary</h5>
+            <small class="text-muted mb-3">Classification split via <strong>{{ current_model }}</strong></small>
+            <div style="height: 220px; position: relative;" class="my-auto">
                 <canvas id="doughnutChart"></canvas>
             </div>
-            <div class="border-top pt-3 mt-2">
-                <div class="d-flex justify-content-between small text-muted mb-1">
-                    <span>Algorithm in effect:</span>
-                    <strong class="text-dark">{{ current_model }}</strong>
+            <div class="mt-3 pt-3 border-top" style="border-color: var(--border-color) !important;">
+                <div class="d-flex justify-content-between align-items-center mb-2 small">
+                    <span class="text-muted">Active Engine:</span>
+                    <span class="badge bg-primary-subtle text-primary rounded-pill px-2 py-1">{{ current_model }}</span>
                 </div>
-                <div class="d-flex justify-content-between small text-muted">
-                    <span>Contamination Hyperparameter:</span>
-                    <strong class="text-dark">2% (0.02)</strong>
+                <div class="d-flex justify-content-between align-items-center small">
+                    <span class="text-muted">Anomaly Ratio:</span>
+                    <strong class="text-danger font-mono">{{ anomaly_percent }}%</strong>
                 </div>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Anomaly Score Scatter / Profile Chart -->
+<!-- Score Timeline + Normal vs Anomaly Comparison -->
 <div class="row g-4 mb-4">
-    <div class="col-12">
-        <div class="modern-card p-4">
+    <div class="col-12 col-lg-7 animate-fade-up" style="--delay: 380ms;">
+        <div class="modern-card p-4 h-100">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <div>
-                    <h5 class="fw-bold mb-0">Model Anomaly Score Distribution</h5>
-                    <small class="text-muted">Higher anomaly scores indicate higher isolation priority / extreme deviation</small>
+                    <h5 class="fw-bold mb-0">Anomaly Severity Score Profile</h5>
+                    <small class="text-muted">Spikes represent observations isolated rapidly by the model</small>
                 </div>
             </div>
-            <div style="height: 220px; position: relative;">
+            <div style="height: 240px; position: relative;">
                 <canvas id="scoreChart"></canvas>
             </div>
         </div>
     </div>
+
+    <div class="col-12 col-lg-5 animate-fade-up" style="--delay: 420ms;">
+        <div class="modern-card p-4 h-100">
+            <div class="mb-3">
+                <h5 class="fw-bold mb-0">Normal vs Anomaly Feature Means</h5>
+                <small class="text-muted">Average sensor deviation between healthy & flagged rows</small>
+            </div>
+            <div style="height: 240px; position: relative;">
+                <canvas id="comparisonBarChart"></canvas>
+            </div>
+        </div>
+    </div>
 </div>
 
-<!-- Top Flagged Anomalies Table -->
-<div class="row g-4 mb-4">
+<!-- Interactive Searchable & Filterable Readings Explorer -->
+<div class="row g-4 mb-4 animate-fade-up" style="--delay: 460ms;">
     <div class="col-12">
-        <div class="modern-card">
-            <div class="p-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div class="modern-card overflow-hidden">
+            <div class="p-4 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-3" style="border-color: var(--border-color) !important;">
                 <div>
-                    <h5 class="fw-bold mb-0 text-danger"><i class="bi bi-shield-exclamation me-2"></i>Critical Sensor Anomalies (Ranked by Score)</h5>
-                    <small class="text-muted">High anomaly score indicates anomalous multivariate sensor relationships</small>
+                    <h5 class="fw-bold mb-0"><i class="bi bi-table me-2 text-primary"></i>Interactive Telemetry Explorer</h5>
+                    <small class="text-muted">Filter, search, or click any row to inspect sensor breakdown</small>
                 </div>
-                <span class="badge bg-danger text-white px-3 py-2 rounded-pill">
-                    Showing Top {{ top_anomalies|length }} Anomalies
-                </span>
+
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                    <div class="control-pill-group" id="tableFilterGroup">
+                        <button type="button" class="pill-btn active" data-filter="anomalies">
+                            <span class="pulse-danger-dot me-1"></span> Anomalies ({{ anomaly_count }})
+                        </button>
+                        <button type="button" class="pill-btn" data-filter="all">All ({{ recent_readings|length }})</button>
+                        <button type="button" class="pill-btn" data-filter="normal">Normal</button>
+                    </div>
+
+                    <div class="input-group input-group-sm" style="width: 220px;">
+                        <span class="input-group-text bg-transparent border-end-0"><i class="bi bi-search text-muted"></i></span>
+                        <input type="text" id="tableSearchInput" class="form-control border-start-0" placeholder="Search timestamp or temp...">
+                    </div>
+                </div>
             </div>
-            <div class="table-responsive">
-                <table class="table table-custom table-hover">
-                    <thead>
+
+            <div class="table-responsive" style="max-height: 460px; overflow-y: auto;">
+                <table class="table table-custom" id="telemetryTable">
+                    <thead class="sticky-top">
                         <tr>
-                            <th>#</th>
                             <th>Timestamp</th>
                             <th>Temp (°C)</th>
                             <th>Humidity (%)</th>
@@ -183,229 +341,288 @@
                             <th>Wind (km/h)</th>
                             <th>Rain (mm)</th>
                             <th>Status</th>
-                            <th>Score</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for r in top_anomalies %}
-                        <tr class="table-danger-subtle">
-                            <td class="fw-bold text-muted">{{ forloop.counter }}</td>
-                            <td class="font-mono text-dark fw-semibold">{{ r.timestamp }}</td>
-                            <td><span class="badge {% if r.temp > 45 or r.temp < -20 %}bg-danger{% else %}bg-light text-dark border{% endif %}">{{ r.temp }}</span></td>
-                            <td><span class="badge {% if r.humidity > 100 or r.humidity < 0 %}bg-danger{% else %}bg-light text-dark border{% endif %}">{{ r.humidity }}</span></td>
-                            <td><span class="badge {% if r.pressure < 800 or r.pressure > 1100 %}bg-danger{% else %}bg-light text-dark border{% endif %}">{{ r.pressure }}</span></td>
-                            <td><span class="badge {% if r.wind > 120 %}bg-danger{% else %}bg-light text-dark border{% endif %}">{{ r.wind }}</span></td>
-                            <td>{{ r.rain }}</td>
-                            <td><span class="badge-anomaly"><i class="bi bi-exclamation-circle me-1"></i>ANOMALY</span></td>
-                            <td><strong class="text-danger font-mono">{{ r.score|floatformat:4 }}</strong></td>
-                        </tr>
-                        {% empty %}
-                        <tr>
-                            <td colspan="9" class="text-center py-4 text-muted">
-                                <i class="bi bi-check2-circle text-success fs-4 d-block mb-2"></i>
-                                No anomalies found in this dataset. All observations are within normal sensor bounds.
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- All Readings Preview Table -->
-<div class="row g-4 mb-4">
-    <div class="col-12">
-        <div class="modern-card">
-            <div class="p-4 border-bottom d-flex justify-content-between align-items-center">
-                <div>
-                    <h5 class="fw-bold mb-0">Telemetry Dataset Sample Preview</h5>
-                    <small class="text-muted">Displaying first 30 sequential readings from Automatic Weather Station</small>
-                </div>
-            </div>
-            <div class="table-responsive">
-                <table class="table table-custom table-hover">
-                    <thead>
-                        <tr>
-                            <th>Timestamp</th>
-                            <th>Temp (°C)</th>
-                            <th>Humidity (%)</th>
-                            <th>Pressure (hPa)</th>
-                            <th>Wind (km/h)</th>
-                            <th>Rain (mm)</th>
-                            <th>Condition</th>
                             <th>Anomaly Score</th>
+                            <th></th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for r in recent_readings %}
-                        <tr>
-                            <td class="font-mono text-muted">{{ r.timestamp }}</td>
-                            <td class="fw-semibold">{{ r.temp }}</td>
-                            <td>{{ r.humidity }}%</td>
-                            <td>{{ r.pressure }}</td>
-                            <td>{{ r.wind }}</td>
+                        <tr class="telemetry-row {% if r.is_anomaly %}row-anomaly-highlight{% endif %}"
+                            data-status="{% if r.is_anomaly %}anomaly{% else %}normal{% endif %}"
+                            data-timestamp="{{ r.timestamp }}"
+                            data-temp="{{ r.temp }}"
+                            data-humidity="{{ r.humidity }}"
+                            data-pressure="{{ r.pressure }}"
+                            data-wind="{{ r.wind }}"
+                            data-rain="{{ r.rain }}"
+                            data-score="{{ r.score|floatformat:4 }}"
+                            data-isanomaly="{{ r.is_anomaly|yesno:'true,false' }}">
+                            <td class="font-mono fw-semibold">{{ r.timestamp }}</td>
+                            <td>
+                                <span class="badge {% if r.temp > 45 or r.temp < -20 %}bg-danger{% else %}bg-secondary-subtle text-dark{% endif %}">
+                                    {{ r.temp }}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="badge {% if r.humidity > 100 or r.humidity < 0 %}bg-danger{% else %}bg-secondary-subtle text-dark{% endif %}">
+                                    {{ r.humidity }}%
+                                </span>
+                            </td>
+                            <td>
+                                <span class="badge {% if r.pressure < 800 or r.pressure > 1100 %}bg-danger{% else %}bg-secondary-subtle text-dark{% endif %}">
+                                    {{ r.pressure }}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="badge {% if r.wind > 120 %}bg-danger{% else %}bg-secondary-subtle text-dark{% endif %}">
+                                    {{ r.wind }}
+                                </span>
+                            </td>
                             <td>{{ r.rain }}</td>
                             <td>
                                 {% if r.is_anomaly %}
-                                    <span class="badge-anomaly">Anomaly</span>
+                                    <span class="badge-anomaly"><span class="pulse-danger-dot"></span> Anomaly</span>
                                 {% else %}
-                                    <span class="badge-normal">Normal</span>
+                                    <span class="badge-normal"><i class="bi bi-check-circle-fill"></i> Normal</span>
                                 {% endif %}
                             </td>
-                            <td class="font-mono">{{ r.score|floatformat:4 }}</td>
+                            <td class="font-mono fw-bold {% if r.is_anomaly %}text-danger{% endif %}">{{ r.score|floatformat:4 }}</td>
+                            <td class="text-end">
+                                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2 py-0">Inspect</button>
+                            </td>
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table>
+                <div id="noMatchingRowsMsg" class="text-center py-4 text-muted d-none">
+                    <i class="bi bi-funnel fs-4 d-block mb-1"></i>
+                    No telemetry rows match the current filter.
+                </div>
             </div>
         </div>
     </div>
 </div>
 
+<!-- Interactive Reading Inspector Modal -->
+<div class="modal fade" id="readingInspectorModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow-lg">
+            <div class="modal-header border-bottom" style="border-color: var(--border-color) !important;">
+                <div>
+                    <h5 class="modal-title fw-bold">Sensor Reading Diagnostics</h5>
+                    <small class="font-mono text-muted" id="modalTimestamp"></small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div id="modalStatusBanner" class="p-3 rounded-3 text-center mb-3"></div>
+                <div class="row g-2 mb-3">
+                    <div class="col-4"><div class="inspector-metric-box"><small class="text-muted d-block">Temp</small><strong id="modalTemp"></strong></div></div>
+                    <div class="col-4"><div class="inspector-metric-box"><small class="text-muted d-block">Humidity</small><strong id="modalHumidity"></strong></div></div>
+                    <div class="col-4"><div class="inspector-metric-box"><small class="text-muted d-block">Pressure</small><strong id="modalPressure"></strong></div></div>
+                    <div class="col-6"><div class="inspector-metric-box"><small class="text-muted d-block">Wind</small><strong id="modalWind"></strong></div></div>
+                    <div class="col-6"><div class="inspector-metric-box"><small class="text-muted d-block">Rain</small><strong id="modalRain"></strong></div></div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center small p-2 rounded bg-light">
+                    <span class="text-muted">Anomaly Score:</span>
+                    <strong class="font-mono fs-6" id="modalScore"></strong>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 {% endif %}
 {% endblock %}
 
 {% block extra_js %}
 {% if total_count > 0 %}
 <script>
-    const chartData = JSON.parse('{{ chart_data_json|escapejs }}');
-    
-    // Anomaly points mask for temperature
-    const normalPointColors = chartData.is_anomalies.map(isA => isA ? '#ef4444' : '#4361ee');
-    const pointRadii = chartData.is_anomalies.map(isA => isA ? 7 : 2);
-    const pointHoverRadii = chartData.is_anomalies.map(isA => isA ? 10 : 5);
-
-    // 1. Time Series Line Chart
-    const ctxTimeSeries = document.getElementById('timeSeriesChart').getContext('2d');
+    const fullData = JSON.parse('{{ chart_data_json|escapejs }}');
     let currentMetric = 'temps';
     let currentLabel = 'Temperature (°C)';
-    let currentColor = '#4361ee';
+    let currentColor = '#4f46e5';
+    let currentWindow = 'all';
+    let emphasizeAnomalies = false;
 
-    const tsConfig = {
+    const inspectorModal = new bootstrap.Modal(document.getElementById('readingInspectorModal'));
+
+    function openInspector(rec) {
+        document.getElementById('modalTimestamp').innerText = rec.timestamp;
+        document.getElementById('modalTemp').innerText = rec.temp + ' °C';
+        document.getElementById('modalHumidity').innerText = rec.humidity + ' %';
+        document.getElementById('modalPressure').innerText = rec.pressure + ' hPa';
+        document.getElementById('modalWind').innerText = rec.wind + ' km/h';
+        document.getElementById('modalRain').innerText = rec.rain + ' mm';
+        document.getElementById('modalScore').innerText = rec.score;
+
+        const banner = document.getElementById('modalStatusBanner');
+        if (rec.is_anomaly) {
+            banner.className = 'p-3 rounded-3 text-center mb-3 bg-danger-subtle text-danger border border-danger';
+            banner.innerHTML = '<i class="bi bi-exclamation-octagon-fill fs-4 d-block mb-1"></i><strong>ANOMALY DETECTED</strong><div class="small">Flagged as out-of-distribution sensor telemetry</div>';
+        } else {
+            banner.className = 'p-3 rounded-3 text-center mb-3 bg-success-subtle text-success border border-success';
+            banner.innerHTML = '<i class="bi bi-check-circle-fill fs-4 d-block mb-1"></i><strong>NORMAL TELEMETRY</strong><div class="small">Consistent with historical weather patterns</div>';
+        }
+        inspectorModal.show();
+    }
+
+    function getSlicedData() {
+        const len = fullData.timestamps.length;
+        const start = currentWindow === 'all' ? 0 : Math.max(0, len - parseInt(currentWindow, 10));
+        return {
+            startIndex: start,
+            timestamps: fullData.timestamps.slice(start),
+            values: fullData[currentMetric].slice(start),
+            is_anomalies: fullData.is_anomalies.slice(start),
+            scores: fullData.scores.slice(start),
+        };
+    }
+
+    function getChartColors() {
+        const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+        return {
+            grid: dark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.06)',
+            tick: dark ? '#94a3b8' : '#64748b',
+        };
+    }
+
+    const initialSlice = getSlicedData();
+    const chartColors = getChartColors();
+
+    const tsChart = new Chart(document.getElementById('timeSeriesChart').getContext('2d'), {
         type: 'line',
         data: {
-            labels: chartData.timestamps,
+            labels: initialSlice.timestamps,
             datasets: [{
                 label: currentLabel,
-                data: chartData[currentMetric],
+                data: initialSlice.values,
                 borderColor: currentColor,
-                backgroundColor: 'rgba(67, 97, 238, 0.08)',
-                borderWidth: 2,
-                pointBackgroundColor: normalPointColors,
-                pointBorderColor: normalPointColors,
-                pointRadius: pointRadii,
-                pointHoverRadius: pointHoverRadii,
+                backgroundColor: 'rgba(79, 70, 229, 0.10)',
+                borderWidth: 2.2,
+                pointBackgroundColor: initialSlice.is_anomalies.map(a => a ? '#ef4444' : currentColor),
+                pointBorderColor: initialSlice.is_anomalies.map(a => a ? '#ffffff' : currentColor),
+                pointBorderWidth: initialSlice.is_anomalies.map(a => a ? 2 : 0),
+                pointRadius: initialSlice.is_anomalies.map(a => a ? 7 : 2),
+                pointHoverRadius: 9,
                 fill: true,
-                tension: 0.25
+                tension: 0.3
             }]
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
+            animation: { duration: 550, easing: 'easeOutQuart' },
+            onClick: (evt, elements) => {
+                if (elements.length > 0) {
+                    const localIdx = elements[0].index;
+                    const slice = getSlicedData();
+                    const i = slice.startIndex + localIdx;
+                    openInspector({
+                        timestamp: fullData.timestamps[i],
+                        temp: fullData.temps[i],
+                        humidity: fullData.humidities[i],
+                        pressure: fullData.pressures[i],
+                        wind: fullData.winds[i],
+                        rain: fullData.rains[i],
+                        score: fullData.scores[i],
+                        is_anomaly: fullData.is_anomalies[i],
+                    });
+                }
+            },
             plugins: {
                 legend: { display: false },
                 tooltip: {
                     callbacks: {
-                        afterLabel: function(context) {
-                            const idx = context.dataIndex;
-                            const isAnomaly = chartData.is_anomalies[idx];
-                            const score = chartData.scores[idx];
-                            return isAnomaly 
-                                ? `⚠️ ANOMALY DETECTED (Score: ${score})` 
-                                : `Normal (Score: ${score})`;
+                        afterLabel: (ctx) => {
+                            const slice = getSlicedData();
+                            const idx = ctx.dataIndex;
+                            return slice.is_anomalies[idx]
+                                ? `⚠️ ANOMALY (Score: ${slice.scores[idx]}) — Click to inspect`
+                                : `Normal (Score: ${slice.scores[idx]}) — Click to inspect`;
                         }
                     }
                 }
             },
             scales: {
-                x: {
-                    grid: { display: false },
-                    ticks: { maxTicksLimit: 12, font: { family: "'JetBrains Mono', monospace", size: 10 } }
-                },
-                y: {
-                    grid: { color: '#f1f5f9' },
-                    ticks: { font: { size: 11 } }
-                }
+                x: { grid: { display: false }, ticks: { color: chartColors.tick, maxTicksLimit: 10, font: { family: "'JetBrains Mono', monospace", size: 10 } } },
+                y: { grid: { color: chartColors.grid }, ticks: { color: chartColors.tick } }
             }
         }
-    };
+    });
 
-    const timeSeriesChart = new Chart(ctxTimeSeries, tsConfig);
-
-    // Filter Buttons
-    function updateMetric(metricKey, label, color) {
-        timeSeriesChart.data.datasets[0].label = label;
-        timeSeriesChart.data.datasets[0].data = chartData[metricKey];
-        timeSeriesChart.data.datasets[0].borderColor = color;
-        timeSeriesChart.update();
+    function refreshTimeSeries() {
+        const s = getSlicedData();
+        const ds = tsChart.data.datasets[0];
+        tsChart.data.labels = s.timestamps;
+        ds.label = currentLabel;
+        ds.data = s.values;
+        ds.borderColor = emphasizeAnomalies ? 'rgba(148, 163, 184, 0.35)' : currentColor;
+        ds.pointBackgroundColor = s.is_anomalies.map(a => a ? '#ef4444' : (emphasizeAnomalies ? 'rgba(148,163,184,0.25)' : currentColor));
+        ds.pointBorderColor = s.is_anomalies.map(a => a ? '#ffffff' : 'transparent');
+        ds.pointRadius = s.is_anomalies.map(a => a ? (emphasizeAnomalies ? 9 : 7) : (emphasizeAnomalies ? 1 : 2));
+        tsChart.update();
     }
 
-    document.getElementById('btnShowTemp').addEventListener('click', function() {
-        document.querySelectorAll('.btn-group .btn').forEach(b => b.classList.remove('active'));
-        this.classList.add('active');
-        updateMetric('temps', 'Temperature (°C)', '#4361ee');
+    document.querySelectorAll('#metricSelector .pill-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            document.querySelectorAll('#metricSelector .pill-btn').forEach(b => b.classList.remove('active'));
+            this.classList.add('active');
+            currentMetric = this.dataset.metric;
+            currentLabel = this.dataset.label;
+            currentColor = this.dataset.color;
+            refreshTimeSeries();
+        });
     });
 
-    document.getElementById('btnShowHumidity').addEventListener('click', function() {
-        document.querySelectorAll('.btn-group .btn').forEach(b => b.classList.remove('active'));
-        this.classList.add('active');
-        updateMetric('humidities', 'Humidity (%)', '#06b6d4');
+    document.querySelectorAll('#windowSelector .pill-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            document.querySelectorAll('#windowSelector .pill-btn').forEach(b => b.classList.remove('active'));
+            this.classList.add('active');
+            currentWindow = this.dataset.window;
+            refreshTimeSeries();
+        });
     });
 
-    document.getElementById('btnShowPressure').addEventListener('click', function() {
-        document.querySelectorAll('.btn-group .btn').forEach(b => b.classList.remove('active'));
-        this.classList.add('active');
-        updateMetric('pressures', 'Pressure (hPa)', '#8b5cf6');
+    document.getElementById('toggleOnlyAnomalies').addEventListener('change', function() {
+        emphasizeAnomalies = this.checked;
+        refreshTimeSeries();
     });
 
-    document.getElementById('btnShowWind').addEventListener('click', function() {
-        document.querySelectorAll('.btn-group .btn').forEach(b => b.classList.remove('active'));
-        this.classList.add('active');
-        updateMetric('winds', 'Wind Speed (km/h)', '#f59e0b');
-    });
-
-    // 2. Doughnut Distribution Chart
-    const ctxDoughnut = document.getElementById('doughnutChart').getContext('2d');
-    new Chart(ctxDoughnut, {
+    // Doughnut Chart
+    const doughnutChart = new Chart(document.getElementById('doughnutChart').getContext('2d'), {
         type: 'doughnut',
         data: {
-            labels: ['Normal Readings', 'Anomalies'],
+            labels: ['Normal', 'Anomaly'],
             datasets: [{
                 data: [{{ normal_count }}, {{ anomaly_count }}],
                 backgroundColor: ['#10b981', '#ef4444'],
-                hoverOffset: 6,
-                borderWidth: 2,
-                borderColor: '#ffffff'
+                borderWidth: 0,
+                hoverOffset: 8
             }]
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            plugins: {
-                legend: { position: 'bottom' }
-            },
-            cutout: '72%'
+            cutout: '72%',
+            plugins: { legend: { position: 'bottom', labels: { color: chartColors.tick } } }
         }
     });
 
-    // 3. Score Profile Bar/Line Chart
-    const ctxScore = document.getElementById('scoreChart').getContext('2d');
-    new Chart(ctxScore, {
+    // Score Profile Chart
+    const scoreChart = new Chart(document.getElementById('scoreChart').getContext('2d'), {
         type: 'line',
         data: {
-            labels: chartData.timestamps,
+            labels: fullData.timestamps,
             datasets: [{
                 label: 'Anomaly Score',
-                data: chartData.scores,
+                data: fullData.scores,
                 borderColor: '#ef4444',
-                backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                borderWidth: 1.5,
-                pointRadius: pointRadii,
-                pointBackgroundColor: normalPointColors,
+                backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                borderWidth: 1.8,
+                pointRadius: fullData.is_anomalies.map(a => a ? 5 : 0),
+                pointBackgroundColor: '#ef4444',
                 fill: true,
-                tension: 0.1
+                tension: 0.2
             }]
         },
         options: {
@@ -413,17 +630,133 @@
             maintainAspectRatio: false,
             plugins: { legend: { display: false } },
             scales: {
-                x: {
-                    grid: { display: false },
-                    ticks: { maxTicksLimit: 12, font: { family: "'JetBrains Mono', monospace", size: 10 } }
-                },
-                y: {
-                    title: { display: true, text: 'Score (Higher = More Abnormal)' },
-                    grid: { color: '#f1f5f9' }
-                }
+                x: { grid: { display: false }, ticks: { color: chartColors.tick, maxTicksLimit: 10, font: { family: "'JetBrains Mono', monospace", size: 10 } } },
+                y: { grid: { color: chartColors.grid }, ticks: { color: chartColors.tick } }
             }
         }
     });
+
+    // Normal vs Anomaly Feature Comparison Bar Chart
+    const compChart = new Chart(document.getElementById('comparisonBarChart').getContext('2d'), {
+        type: 'bar',
+        data: {
+            labels: ['Temp (°C)', 'Humidity (%)', 'Pressure/10', 'Wind (km/h)', 'Rain (mm)'],
+            datasets: [
+                {
+                    label: 'Normal Avg',
+                    data: [
+                        fullData.normal_avgs[0],
+                        fullData.normal_avgs[1],
+                        +(fullData.normal_avgs[2] / 10).toFixed(2),
+                        fullData.normal_avgs[3],
+                        fullData.normal_avgs[4]
+                    ],
+                    backgroundColor: 'rgba(16, 185, 129, 0.75)',
+                    borderRadius: 6
+                },
+                {
+                    label: 'Anomaly Avg',
+                    data: [
+                        fullData.anomaly_avgs[0],
+                        fullData.anomaly_avgs[1],
+                        +(fullData.anomaly_avgs[2] / 10).toFixed(2),
+                        fullData.anomaly_avgs[3],
+                        fullData.anomaly_avgs[4]
+                    ],
+                    backgroundColor: 'rgba(239, 68, 68, 0.8)',
+                    borderRadius: 6
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { color: chartColors.tick } } },
+            scales: {
+                x: { grid: { display: false }, ticks: { color: chartColors.tick, font: { size: 11 } } },
+                y: { grid: { color: chartColors.grid }, ticks: { color: chartColors.tick } }
+            }
+        }
+    });
+
+    // Update chart colors dynamically on Dark/Light theme change
+    window.addEventListener('themechange', () => {
+        const c = getChartColors();
+        [tsChart, scoreChart, compChart].forEach(ch => {
+            ch.options.scales.x.ticks.color = c.tick;
+            ch.options.scales.y.ticks.color = c.tick;
+            ch.options.scales.y.grid.color = c.grid;
+            if (ch.options.plugins.legend && ch.options.plugins.legend.labels) {
+                ch.options.plugins.legend.labels.color = c.tick;
+            }
+            ch.update();
+        });
+        doughnutChart.options.plugins.legend.labels.color = c.tick;
+        doughnutChart.update();
+    });
+
+    // Interactive Table Filtering & Row Click Inspector
+    let activeTableFilter = 'anomalies';
+    const tableRows = document.querySelectorAll('.telemetry-row');
+    const searchInput = document.getElementById('tableSearchInput');
+    const emptyMsg = document.getElementById('noMatchingRowsMsg');
+
+    function filterTable() {
+        const query = searchInput.value.toLowerCase().trim();
+        let visibleCount = 0;
+
+        tableRows.forEach(row => {
+            const status = row.dataset.status;
+            const text = row.innerText.toLowerCase();
+            const matchesFilter =
+                activeTableFilter === 'all' ||
+                (activeTableFilter === 'anomalies' && status === 'anomaly') ||
+                (activeTableFilter === 'normal' && status === 'normal');
+            const matchesSearch = !query || text.includes(query);
+
+            if (matchesFilter && matchesSearch) {
+                row.style.display = '';
+                visibleCount++;
+            } else {
+                row.style.display = 'none';
+            }
+        });
+
+        emptyMsg.classList.toggle('d-none', visibleCount > 0);
+    }
+
+    document.querySelectorAll('#tableFilterGroup .pill-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            document.querySelectorAll('#tableFilterGroup .pill-btn').forEach(b => b.classList.remove('active'));
+            this.classList.add('active');
+            activeTableFilter = this.dataset.filter;
+            filterTable();
+        });
+    });
+
+    searchInput.addEventListener('input', filterTable);
+
+    tableRows.forEach(row => {
+        row.addEventListener('click', () => {
+            openInspector({
+                timestamp: row.dataset.timestamp,
+                temp: row.dataset.temp,
+                humidity: row.dataset.humidity,
+                pressure: row.dataset.pressure,
+                wind: row.dataset.wind,
+                rain: row.dataset.rain,
+                score: row.dataset.score,
+                is_anomaly: row.dataset.isanomaly === 'true',
+            });
+        });
+    });
+
+    // Apply initial filter (Anomalies first if any exist, else All)
+    if ({{ anomaly_count }} === 0) {
+        document.querySelector('#tableFilterGroup [data-filter="all"]').click();
+    } else {
+        filterTable();
+    }
 </script>
 {% endif %}
 {% endblock %}

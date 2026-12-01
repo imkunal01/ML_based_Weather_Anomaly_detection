@@ -1,167 +1,230 @@
 {% extends 'detector/base.html' %}
 
-{% block title %}About & Architecture - Weather Anomaly Detection{% endblock %}
+{% block title %}Architecture & Methodology — WeatherSense AI{% endblock %}
+
+{% block extra_head %}
+<style>
+    .pipeline-step {
+        cursor: pointer;
+        border: 2px solid var(--border-color);
+        border-radius: 16px;
+        padding: 1.35rem;
+        background: var(--bg-subtle);
+        transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .pipeline-step:hover {
+        transform: translateY(-4px);
+        border-color: var(--primary-light);
+    }
+
+    .pipeline-step.active {
+        border-color: var(--primary);
+        background: rgba(79, 70, 229, 0.08);
+        box-shadow: 0 12px 26px -10px rgba(79, 70, 229, 0.25);
+    }
+
+    .pipeline-detail-box {
+        border-left: 4px solid var(--primary);
+        background: var(--bg-subtle);
+        border-radius: 12px;
+        padding: 1.25rem;
+        transition: all 0.25s ease;
+    }
+</style>
+{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
-    <div class="col-12 col-lg-10">
-        
-        <!-- Header Banner -->
-        <div class="modern-card p-4 p-md-5 mb-4 bg-white">
-            <div class="row align-items-center">
+    <div class="col-12 col-xl-10">
+
+        <!-- Hero Card -->
+        <div class="modern-card p-4 p-md-5 mb-4 animate-fade-up" style="--delay: 0ms;">
+            <div class="row align-items-center g-4">
                 <div class="col-md-8">
-                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle mb-2 px-3 py-1 rounded-pill">
-                        Academic CA3 Project
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 mb-2">
+                        CA3 Group Project Architecture
                     </span>
-                    <h2 class="fw-bold text-dark mb-2">ML-Based Weather Station Anomaly Detection</h2>
-                    <p class="text-muted leading-relaxed mb-3">
-                        An intelligent system designed to protect weather and agricultural monitoring networks from faulty sensors, physical damage, and environmental data corruption using modern unsupervised machine learning.
+                    <h2 class="fw-extrabold mb-2">ML-Based Weather Anomaly Detection</h2>
+                    <p class="text-muted mb-3">
+                        An end-to-end weather telemetry validation system protecting Automatic Weather Stations (AWS) from sensor failures, calibration drift, and physical corruption without modifying the core ML pipeline.
                     </p>
                     <div class="d-flex flex-wrap gap-2">
-                        <span class="badge bg-light text-secondary border">Python 3</span>
-                        <span class="badge bg-light text-secondary border">Django 6.1</span>
-                        <span class="badge bg-light text-secondary border">Scikit-Learn (Isolation Forest)</span>
-                        <span class="badge bg-light text-secondary border">Chart.js</span>
-                        <span class="badge bg-light text-secondary border">Bootstrap 5</span>
+                        <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-1">Python 3</span>
+                        <span class="badge bg-success-subtle text-success rounded-pill px-3 py-1">Django 6.1</span>
+                        <span class="badge bg-warning-subtle text-warning rounded-pill px-3 py-1">Scikit-Learn Isolation Forest</span>
+                        <span class="badge bg-info-subtle text-info rounded-pill px-3 py-1">LSTM Sequence Baseline</span>
+                        <span class="badge bg-secondary-subtle text-secondary rounded-pill px-3 py-1">Chart.js + Bootstrap 5</span>
                     </div>
                 </div>
-                <div class="col-md-4 text-center mt-3 mt-md-0">
-                    <div class="p-4 bg-light rounded-4 border">
-                        <div class="display-4 text-primary mb-2"><i class="bi bi-cpu"></i></div>
-                        <h6 class="fw-bold mb-0">Unsupervised Learning</h6>
-                        <small class="text-muted">Zero manual thresholds</small>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Project Methodology & Pipeline -->
-        <div class="modern-card p-4 p-md-5 mb-4">
-            <h4 class="fw-bold mb-4 text-dark"><i class="bi bi-diagram-3-fill me-2 text-primary"></i>End-to-End System Pipeline</h4>
-            
-            <div class="row g-4">
-                <div class="col-md-4">
-                    <div class="p-3 border rounded-3 bg-light h-100">
-                        <div class="badge bg-primary mb-2">Phase 1</div>
-                        <h5 class="fw-bold">Data Ingestion & Cleaning</h5>
-                        <p class="text-muted small">
-                            Historical hourly telemetry collected across 3 years (2023-2025) via the Open-Meteo API. Data is filtered to eliminate physically impossible extremes and split chronologically into training (history) and holdout (test) partitions.
-                        </p>
-                    </div>
-                </div>
-
-                <div class="col-md-4">
-                    <div class="p-3 border rounded-3 bg-light h-100">
-                        <div class="badge bg-primary mb-2">Phase 2</div>
-                        <h5 class="fw-bold">Model Training & Scoring</h5>
-                        <p class="text-muted small">
-                            Trained with <code>StandardScaler</code> and an <code>Isolation Forest</code> of 200 decision trees. Anomalous instances are isolated close to tree roots with shorter path lengths, generating high anomaly scores.
-                        </p>
-                    </div>
-                </div>
-
-                <div class="col-md-4">
-                    <div class="p-3 border rounded-3 bg-light h-100">
-                        <div class="badge bg-primary mb-2">Phase 3</div>
-                        <h5 class="fw-bold">Interactive Web Platform</h5>
-                        <p class="text-muted small">
-                            A clean Django interface enabling operators to upload datasets, review interactive Chart.js time-series plots, inspect anomaly rankings, and conduct real-time single-sample sensor simulations.
-                        </p>
+                <div class="col-md-4 text-center">
+                    <div class="modern-card p-4 bg-light">
+                        <div class="display-4 text-primary mb-2"><i class="bi bi-cpu-fill"></i></div>
+                        <h6 class="fw-bold mb-1">200 Isolation Trees</h6>
+                        <small class="text-muted">Trained on 3 years of hourly weather telemetry</small>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- Architecture Breakdown Table -->
-        <div class="modern-card p-4 p-md-5 mb-4">
-            <h4 class="fw-bold mb-3 text-dark"><i class="bi bi-table me-2 text-primary"></i>Model Architecture & Hyperparameters</h4>
+        <!-- Interactive Pipeline Stepper -->
+        <div class="modern-card p-4 p-md-5 mb-4 animate-fade-up" style="--delay: 100ms;">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+                <div>
+                    <h4 class="fw-bold mb-0"><i class="bi bi-diagram-3-fill me-2 text-primary"></i>Interactive System Pipeline</h4>
+                    <small class="text-muted">Click any stage below to inspect how data flows through the platform</small>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-4">
+                <div class="col-md-4">
+                    <div class="pipeline-step active h-100" data-phase="1">
+                        <div class="badge bg-primary rounded-pill mb-2">Stage 1</div>
+                        <h5 class="fw-bold mb-1">Data Ingestion & Cleaning</h5>
+                        <p class="text-muted small mb-0">Open-Meteo API telemetry, schema checks & chronological holdout split.</p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="pipeline-step h-100" data-phase="2">
+                        <div class="badge bg-primary rounded-pill mb-2">Stage 2</div>
+                        <h5 class="fw-bold mb-1">ML Anomaly Scoring</h5>
+                        <p class="text-muted small mb-0">StandardScaler + Isolation Forest (and LSTM sequence drift comparison).</p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="pipeline-step h-100" data-phase="3">
+                        <div class="badge bg-primary rounded-pill mb-2">Stage 3</div>
+                        <h5 class="fw-bold mb-1">Interactive Django UI</h5>
+                        <p class="text-muted small mb-0">Chart.js time-series, live simulator, SQLite persistence & CSV export.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pipeline-detail-box" id="pipelineDetailBox">
+                <h6 class="fw-bold text-primary mb-1" id="detailTitle">Stage 1: Data Ingestion & Cleaning</h6>
+                <p class="text-muted small mb-0" id="detailText">
+                    Three years (2023–2025) of hourly weather records from Open-Meteo are cleaned by removing missing values, duplicate timestamps, and physically impossible values, then split chronologically into <code>history.csv</code> (training) and <code>holdout.csv</code> (evaluation).
+                </p>
+            </div>
+        </div>
+
+        <!-- Model Specifications Table -->
+        <div class="modern-card p-4 p-md-5 mb-4 animate-fade-up" style="--delay: 180ms;">
+            <h4 class="fw-bold mb-3"><i class="bi bi-table me-2 text-primary"></i>Model Configuration & Contract</h4>
             <div class="table-responsive">
-                <table class="table table-bordered table-custom">
-                    <thead class="table-light">
+                <table class="table table-custom table-bordered">
+                    <thead>
                         <tr>
                             <th>Component</th>
-                            <th>Configuration / Value</th>
-                            <th>Engineering Purpose</th>
+                            <th>Setting / Schema</th>
+                            <th>Role in Pipeline</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr>
-                            <td class="fw-bold">Algorithm</td>
-                            <td><code>Isolation Forest (iForest)</code></td>
-                            <td>Unsupervised anomaly detection without needing labeled ground-truth data.</td>
-                        </tr>
-                        <tr>
-                            <td class="fw-bold">Feature Set</td>
+                            <td class="fw-bold">Input Features</td>
                             <td><code>temp, humidity, pressure, wind, rain</code></td>
-                            <td>Captures multi-dimensional correlations across all meteorological sensors.</td>
+                            <td>Evaluated concurrently to catch multi-sensor contradictions.</td>
                         </tr>
                         <tr>
-                            <td class="fw-bold">Feature Normalization</td>
-                            <td><code>StandardScaler</code> (Zero mean, unit variance)</td>
-                            <td>Ensures distance metrics and tree partitions treat each sensor dimension equitably.</td>
+                            <td class="fw-bold">Normalization</td>
+                            <td><code>StandardScaler</code></td>
+                            <td>Scales each sensor to zero mean and unit variance before tree splitting.</td>
                         </tr>
                         <tr>
-                            <td class="fw-bold">Ensemble Estimators</td>
-                            <td><code>200 Trees</code></td>
-                            <td>Ensures stable average path length calculations and mitigates random split variance.</td>
+                            <td class="fw-bold">Isolation Forest</td>
+                            <td><code>n_estimators=200, contamination=0.02</code></td>
+                            <td>Randomly partitions feature space; anomalies isolate in fewer splits.</td>
                         </tr>
                         <tr>
-                            <td class="fw-bold">Contamination Rate</td>
-                            <td><code>0.02 (2%)</code></td>
-                            <td>Calibrated expected outlier proportion in historical climate station data.</td>
+                            <td class="fw-bold">LSTM Sequence Detector</td>
+                            <td><code>Rolling Z-Score + Temporal Gradient</code></td>
+                            <td>Evaluates abrupt step-to-step sensor jumps alongside deviation from history.</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
         </div>
 
-        <!-- College Presentation Notes -->
-        <div class="modern-card p-4 p-md-5 mb-4 border-primary">
-            <h4 class="fw-bold mb-3 text-primary"><i class="bi bi-mortarboard-fill me-2"></i>Key Talking Points for Viva & Professor Evaluation</h4>
+        <!-- Viva Q&A Accordion -->
+        <div class="modern-card p-4 p-md-5 animate-fade-up" style="--delay: 240ms;">
+            <h4 class="fw-bold mb-3 text-primary"><i class="bi bi-mortarboard-fill me-2"></i>Presentation & Viva Talking Points</h4>
             <div class="accordion" id="vivaAccordion">
-                
                 <div class="accordion-item border-0 mb-2 rounded-3 overflow-hidden shadow-sm">
-                    <h2 class="accordion-header" id="headingOne">
-                        <button class="accordion-button fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#collapseOne">
-                            1. Why Isolation Forest instead of simple threshold checks (e.g. Temp > 45°C)?
+                    <h2 class="accordion-header">
+                        <button class="accordion-button fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#vivaOne">
+                            1. Why use Isolation Forest instead of simple if/else thresholds?
                         </button>
                     </h2>
-                    <div id="collapseOne" class="accordion-collapse collapse show" data-bs-parent="#vivaAccordion">
-                        <div class="accordion-body text-muted">
-                            Fixed thresholds cannot detect multi-sensor inconsistencies. For example, a reading of <strong>Temperature = 35°C</strong>, <strong>Relative Humidity = 99%</strong>, and <strong>Barometric Pressure = 850 hPa</strong> with no rain represents a physically suspect anomaly even though every individual measurement falls within its standard individual bounds. Isolation Forest analyzes all dimensions concurrently.
+                    <div id="vivaOne" class="accordion-collapse collapse show" data-bs-parent="#vivaAccordion">
+                        <div class="accordion-body text-muted small">
+                            Single-column thresholds miss multivariate anomalies—such as 35°C temperature combined with 99% humidity and 850 hPa pressure with zero rain. Isolation Forest inspects all 5 sensors together without manually tuned thresholds.
                         </div>
                     </div>
                 </div>
 
                 <div class="accordion-item border-0 mb-2 rounded-3 overflow-hidden shadow-sm">
-                    <h2 class="accordion-header" id="headingTwo">
-                        <button class="accordion-button collapsed fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#collapseTwo">
-                            2. How does the Django web application integrate with the ML layer?
+                    <h2 class="accordion-header">
+                        <button class="accordion-button collapsed fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#vivaTwo">
+                            2. How does Django integrate with the existing ML implementation?
                         </button>
                     </h2>
-                    <div id="collapseTwo" class="accordion-collapse collapse" data-bs-parent="#vivaAccordion">
-                        <div class="accordion-body text-muted">
-                            The Django application acts as a presentation and management tier. It cleanly imports the existing ML model wrapper without modifying any core model code. User-uploaded CSV datasets are validated, passed to the model inference function, and the returned predictions and anomaly scores are stored in SQLite and presented through Chart.js visualizations.
+                    <div id="vivaTwo" class="accordion-collapse collapse" data-bs-parent="#vivaAccordion">
+                        <div class="accordion-body text-muted small">
+                            Django's <code>detector/services.py</code> imports <code>predict()</code> directly from <code>ml/ml.py</code> without modifying any ML training scripts or datasets. Predictions and anomaly scores are stored in SQLite and visualized interactively with Chart.js.
                         </div>
                     </div>
                 </div>
 
                 <div class="accordion-item border-0 rounded-3 overflow-hidden shadow-sm">
-                    <h2 class="accordion-header" id="headingThree">
-                        <button class="accordion-button collapsed fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#collapseThree">
-                            3. What is the significance of the anomaly score?
+                    <h2 class="accordion-header">
+                        <button class="accordion-button collapsed fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#vivaThree">
+                            3. What does the anomaly score tell us?
                         </button>
                     </h2>
-                    <div id="collapseThree" class="accordion-collapse collapse" data-bs-parent="#vivaAccordion">
-                        <div class="accordion-body text-muted">
-                            The anomaly score provides a continuous measurement of how isolated a data point is in tree space. Instead of a binary yes/no, operators can prioritize investigation based on severity, sorting and addressing extreme sensor failures first.
+                    <div id="vivaThree" class="accordion-collapse collapse" data-bs-parent="#vivaAccordion">
+                        <div class="accordion-body text-muted small">
+                            Higher scores mean the observation was isolated closer to the root of the trees, signaling stronger deviation from normal weather. Operators can rank and inspect the worst anomalies first.
                         </div>
                     </div>
                 </div>
-
             </div>
         </div>
 
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const phaseDetails = {
+        '1': {
+            title: 'Stage 1: Data Ingestion & Cleaning',
+            text: 'Three years (2023–2025) of hourly weather records from Open-Meteo are cleaned by removing missing values, duplicate timestamps, and physically impossible readings, then split chronologically into history.csv (training) and holdout.csv (evaluation).'
+        },
+        '2': {
+            title: 'Stage 2: ML Anomaly Scoring (ml/ml.py + services.py)',
+            text: 'Uploaded DataFrames are validated against the 6-column contract (timestamp, temp, humidity, pressure, wind, rain) and passed into the pre-trained StandardScaler + 200-tree Isolation Forest (ml_model.joblib) or the LSTM Sequence Detector.'
+        },
+        '3': {
+            title: 'Stage 3: Interactive Django Dashboard & Live Simulator',
+            text: 'Results are persisted in SQLite and rendered using animated KPI counters, interactive zoomable Chart.js graphs with click-to-inspect diagnostics, searchable anomaly tables, CSV export, and a real-time async slider simulator.'
+        }
+    };
+
+    document.querySelectorAll('.pipeline-step').forEach(step => {
+        step.addEventListener('click', function() {
+            document.querySelectorAll('.pipeline-step').forEach(s => s.classList.remove('active'));
+            this.classList.add('active');
+            const info = phaseDetails[this.dataset.phase];
+            const box = document.getElementById('pipelineDetailBox');
+            box.style.opacity = '0.4';
+            setTimeout(() => {
+                document.getElementById('detailTitle').innerText = info.title;
+                document.getElementById('detailText').innerText = info.text;
+                box.style.opacity = '1';
+            }, 120);
+        });
+    });
+</script>
 {% endblock %}

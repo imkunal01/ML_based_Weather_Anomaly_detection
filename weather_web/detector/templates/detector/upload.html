@@ -1,61 +1,143 @@
 {% extends 'detector/base.html' %}
 
-{% block title %}Upload Dataset - Weather Anomaly Detection{% endblock %}
+{% block title %}Upload Dataset — WeatherSense AI{% endblock %}
+
+{% block extra_head %}
+<style>
+    .drop-zone {
+        border: 2px dashed var(--border-color);
+        border-radius: 18px;
+        padding: 2.5rem 1.5rem;
+        text-align: center;
+        background: var(--bg-subtle);
+        cursor: pointer;
+        transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+        position: relative;
+    }
+
+    .drop-zone:hover, .drop-zone.drag-over {
+        border-color: var(--primary);
+        background: rgba(79, 70, 229, 0.06);
+        transform: scale(1.01);
+        box-shadow: 0 12px 30px -10px rgba(79, 70, 229, 0.22);
+    }
+
+    .drop-zone.drag-over .drop-icon {
+        transform: translateY(-8px) scale(1.12);
+    }
+
+    .drop-icon {
+        font-size: 3rem;
+        color: var(--primary);
+        transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        display: inline-block;
+    }
+
+    .model-option-card {
+        border: 2px solid var(--border-color);
+        border-radius: 16px;
+        padding: 1.15rem;
+        cursor: pointer;
+        background: var(--bg-subtle);
+        transition: all 0.25s ease;
+        position: relative;
+    }
+
+    .model-option-card:hover {
+        border-color: var(--primary-light);
+        transform: translateY(-2px);
+    }
+
+    .model-option-radio:checked + .model-option-card {
+        border-color: var(--primary);
+        background: rgba(79, 70, 229, 0.08);
+        box-shadow: 0 8px 24px -8px rgba(79, 70, 229, 0.25);
+    }
+
+    .model-option-radio:checked + .model-option-card .selected-badge {
+        opacity: 1;
+        transform: scale(1);
+    }
+
+    .selected-badge {
+        opacity: 0;
+        transform: scale(0.7);
+        transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+</style>
+{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
-    <div class="col-12 col-lg-8">
-        
-        <div class="mb-4 text-center">
-            <h2 class="fw-bold text-dark">Analyze Weather Sensor Dataset</h2>
-            <p class="text-muted">Upload custom telemetry CSV files or select pre-configured test benchmarks</p>
+    <div class="col-12 col-xl-9">
+
+        <div class="text-center mb-4 animate-fade-up" style="--delay: 0ms;">
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 mb-2">
+                <i class="bi bi-cloud-upload me-1"></i> Batch Telemetry Ingestion
+            </span>
+            <h2 class="fw-extrabold mb-1">Analyze Weather Sensor Dataset</h2>
+            <p class="text-muted">Drag and drop your CSV telemetry file for instant schema validation, preview, and ML scoring</p>
         </div>
 
-        <!-- Main Upload Card -->
-        <div class="modern-card p-4 p-md-5 mb-4">
-            <form method="post" enctype="multipart/form-data">
+        <!-- Main Drag & Drop Upload Card -->
+        <div class="modern-card p-4 p-md-5 mb-4 animate-fade-up" style="--delay: 80ms;">
+            <form method="post" enctype="multipart/form-data" class="js-show-loader" id="uploadForm">
                 {% csrf_token %}
                 <input type="hidden" name="action" value="upload">
 
-                <div class="mb-4">
-                    <label class="form-label fw-bold text-dark fs-5">
-                        <i class="bi bi-file-earmark-spreadsheet me-2 text-primary"></i>Upload CSV File
-                    </label>
-                    <p class="text-muted small">
-                        The CSV should include the following telemetry columns:
-                        <code>timestamp</code>, <code>temp</code>, <code>humidity</code>, <code>pressure</code>, <code>wind</code>, <code>rain</code>
+                <div class="drop-zone mb-4" id="dropZone">
+                    <input type="file" name="csv_file" id="csvFileInput" accept=".csv" class="d-none" required>
+                    <div class="drop-icon mb-2">
+                        <i class="bi bi-cloud-arrow-up-fill"></i>
+                    </div>
+                    <h5 class="fw-bold mb-1" id="dropTitle">Drop your weather CSV here, or click to browse</h5>
+                    <p class="text-muted small mb-2" id="dropSubtitle">
+                        Required columns: <code>timestamp</code>, <code>temp</code>, <code>humidity</code>, <code>pressure</code>, <code>wind</code>, <code>rain</code>
                     </p>
-                    <input class="form-control form-control-lg border-2" type="file" name="csv_file" accept=".csv" required>
+                    <span class="badge bg-secondary-subtle text-secondary rounded-pill px-3 py-1 d-none" id="fileInfoBadge"></span>
                 </div>
 
-                <!-- Model Selection Choice -->
+                <!-- Live Client-Side CSV Schema & Preview Box -->
+                <div id="csvPreviewContainer" class="mb-4 d-none animate-fade-up">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <span class="fw-bold small"><i class="bi bi-eye me-1 text-primary"></i>Live CSV Schema Check & Preview (First 5 Rows)</span>
+                        <div id="schemaBadges" class="d-flex flex-wrap gap-1"></div>
+                    </div>
+                    <div class="table-responsive border rounded-3">
+                        <table class="table table-sm table-custom mb-0" id="csvPreviewTable"></table>
+                    </div>
+                </div>
+
+                <!-- Interactive Model Selection Cards -->
                 <div class="mb-4">
-                    <label class="form-label fw-bold text-dark">
-                        <i class="bi bi-cpu-fill me-2 text-primary"></i>Choose Detection Algorithm
+                    <label class="form-label fw-bold mb-3 d-flex align-items-center gap-2">
+                        <i class="bi bi-cpu-fill text-primary"></i> Select Anomaly Detection Engine
                     </label>
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <div class="form-check p-3 border rounded-3 h-100 bg-light">
-                                <input class="form-check-input" type="radio" name="model_choice" id="modelIForest" value="iforest" checked>
-                                <label class="form-check-label ms-2" for="modelIForest">
-                                    <strong class="d-block text-dark">Isolation Forest (Default)</strong>
-                                    <small class="text-muted">Unsupervised ensemble of 200 isolation trees trained on 3 years historical weather records.</small>
-                                </label>
-                            </div>
+                            <input type="radio" name="model_choice" id="modelIForest" value="iforest" class="d-none model-option-radio" checked>
+                            <label for="modelIForest" class="model-option-card w-100 h-100 d-block">
+                                <div class="d-flex justify-content-between align-items-start mb-1">
+                                    <span class="fw-bold"><i class="bi bi-tree-fill text-primary me-1"></i> Isolation Forest</span>
+                                    <span class="badge bg-primary rounded-pill selected-badge"><i class="bi bi-check-lg"></i> Selected</span>
+                                </div>
+                                <p class="text-muted small mb-0">200-tree ensemble trained on 3 years of historical weather data. Best for multivariate outlier detection.</p>
+                            </label>
                         </div>
                         <div class="col-md-6">
-                            <div class="form-check p-3 border rounded-3 h-100 bg-light">
-                                <input class="form-check-input" type="radio" name="model_choice" id="modelLSTM" value="lstm">
-                                <label class="form-check-label ms-2" for="modelLSTM">
-                                    <strong class="d-block text-dark">LSTM Sequence Baseline</strong>
-                                    <small class="text-muted">Temporal sequence analysis examining rolling variance, gradients, and temporal drift.</small>
-                                </label>
-                            </div>
+                            <input type="radio" name="model_choice" id="modelLSTM" value="lstm" class="d-none model-option-radio">
+                            <label for="modelLSTM" class="model-option-card w-100 h-100 d-block">
+                                <div class="d-flex justify-content-between align-items-start mb-1">
+                                    <span class="fw-bold"><i class="bi bi-activity text-info me-1"></i> LSTM Sequence Detector</span>
+                                    <span class="badge bg-primary rounded-pill selected-badge"><i class="bi bi-check-lg"></i> Selected</span>
+                                </div>
+                                <p class="text-muted small mb-0">Temporal sequence drift & rolling z-score evaluator capturing sudden sensor spikes across consecutive hours.</p>
+                            </label>
                         </div>
                     </div>
                 </div>
 
-                <div class="d-grid mt-4">
+                <div class="d-grid">
                     <button type="submit" class="btn btn-modern-primary py-3 fs-5">
                         <i class="bi bi-lightning-charge-fill me-2"></i>Run Anomaly Detection Pipeline
                     </button>
@@ -63,45 +145,47 @@
             </form>
         </div>
 
-        <!-- Quick Demo Datasets for College Presentation -->
-        <div class="modern-card p-4">
-            <h5 class="fw-bold mb-3"><i class="bi bi-magic me-2 text-warning"></i>Instant Demo Datasets (One-Click Testing)</h5>
-            <p class="text-muted small">
-                Perfect for classroom presentations or quick evaluation without needing to manually upload files:
-            </p>
+        <!-- One-Click Classroom / Viva Demo Cards -->
+        <div class="modern-card p-4 animate-fade-up" style="--delay: 160ms;">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h5 class="fw-bold mb-0"><i class="bi bi-stars text-warning me-2"></i>One-Click Evaluation Datasets</h5>
+                    <small class="text-muted">Instantly test the pipeline without uploading a file</small>
+                </div>
+            </div>
 
             <div class="row g-3">
                 <div class="col-md-6">
-                    <div class="p-3 border rounded-3 bg-white h-100 d-flex flex-column justify-content-between">
+                    <div class="modern-card modern-card-hover p-3 h-100 d-flex flex-column justify-content-between">
                         <div>
-                            <span class="badge bg-success-subtle text-success border border-success-subtle mb-2">Clean Holdout Data</span>
-                            <h6 class="fw-bold mb-1">Standard Station Telemetry (sample.csv)</h6>
-                            <p class="text-muted small mb-3">200 real sequential readings from Open-Meteo Automatic Weather Station. Mostly normal with low anomaly count.</p>
+                            <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill mb-2">Clean Baseline</span>
+                            <h6 class="fw-bold mb-1">Holdout Station Sample (200 Rows)</h6>
+                            <p class="text-muted small mb-3">Real hourly readings from Open-Meteo holdout data. Demonstrates low false-alarm rate (~1-2%).</p>
                         </div>
-                        <form method="post" action="{% url 'upload' %}">
+                        <form method="post" action="{% url 'upload' %}" class="js-show-loader">
                             {% csrf_token %}
                             <input type="hidden" name="action" value="load_sample">
                             <input type="hidden" name="model_choice" value="iforest">
-                            <button type="submit" class="btn btn-sm btn-outline-success w-100 py-2">
-                                <i class="bi bi-play-fill me-1"></i>Load Clean Sample
+                            <button type="submit" class="btn btn-outline-success w-100 rounded-3 fw-semibold">
+                                <i class="bi bi-play-fill me-1"></i>Run Clean Sample
                             </button>
                         </form>
                     </div>
                 </div>
 
                 <div class="col-md-6">
-                    <div class="p-3 border rounded-3 bg-white h-100 d-flex flex-column justify-content-between">
+                    <div class="modern-card modern-card-hover p-3 h-100 d-flex flex-column justify-content-between">
                         <div>
-                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle mb-2">Injected Faults</span>
-                            <h6 class="fw-bold mb-1">Simulated Sensor Outliers (faulty_sample)</h6>
-                            <p class="text-muted small mb-3">Simulates sensor breakdowns: temperature spikes (85°C), zero pressure readings, humidity of 150%, and storm gusts.</p>
+                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill mb-2">Injected Faults</span>
+                            <h6 class="fw-bold mb-1">Sensor Breakdown Simulation</h6>
+                            <p class="text-muted small mb-3">Injects 85°C spikes, 0 hPa dead barometer, 160% humidity, and hurricane wind faults for visual detection.</p>
                         </div>
-                        <form method="post" action="{% url 'upload' %}">
+                        <form method="post" action="{% url 'upload' %}" class="js-show-loader">
                             {% csrf_token %}
                             <input type="hidden" name="action" value="load_faulty">
                             <input type="hidden" name="model_choice" value="iforest">
-                            <button type="submit" class="btn btn-sm btn-outline-danger w-100 py-2">
-                                <i class="bi bi-bug-fill me-1"></i>Load Sensor Faults Demo
+                            <button type="submit" class="btn btn-outline-danger w-100 rounded-3 fw-semibold">
+                                <i class="bi bi-bug-fill me-1"></i>Run Fault Simulation
                             </button>
                         </form>
                     </div>
@@ -111,4 +195,75 @@
 
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('csvFileInput');
+    const previewContainer = document.getElementById('csvPreviewContainer');
+    const previewTable = document.getElementById('csvPreviewTable');
+    const schemaBadges = document.getElementById('schemaBadges');
+    const fileInfoBadge = document.getElementById('fileInfoBadge');
+    const requiredCols = ['timestamp', 'temp', 'humidity', 'pressure', 'wind', 'rain'];
+
+    dropZone.addEventListener('click', () => fileInput.click());
+
+    ['dragenter', 'dragover'].forEach(ev => {
+        dropZone.addEventListener(ev, (e) => {
+            e.preventDefault();
+            dropZone.classList.add('drag-over');
+        });
+    });
+
+    ['dragleave', 'drop'].forEach(ev => {
+        dropZone.addEventListener(ev, (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-over');
+        });
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+        const files = e.dataTransfer.files;
+        if (files.length > 0) {
+            fileInput.files = files;
+            handleFileSelected(files[0]);
+        }
+    });
+
+    fileInput.addEventListener('change', () => {
+        if (fileInput.files.length > 0) {
+            handleFileSelected(fileInput.files[0]);
+        }
+    });
+
+    function handleFileSelected(file) {
+        document.getElementById('dropTitle').innerText = file.name;
+        const sizeKB = (file.size / 1024).toFixed(1);
+        fileInfoBadge.innerText = `${sizeKB} KB · Ready for ML Pipeline`;
+        fileInfoBadge.classList.remove('d-none');
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const lines = e.target.result.trim().split(/\r?\n/);
+            if (lines.length === 0) return;
+
+            const headers = lines[0].split(',').map(h => h.trim());
+            schemaBadges.innerHTML = requiredCols.map(col => {
+                const ok = headers.includes(col);
+                return `<span class="badge ${ok ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'} rounded-pill">${col} ${ok ? '✓' : '✗'}</span>`;
+            }).join('');
+
+            const previewRows = lines.slice(0, 6).map(line => line.split(','));
+            let html = '<thead><tr>' + previewRows[0].map(h => `<th>${h}</th>`).join('') + '</tr></thead><tbody>';
+            for (let i = 1; i < previewRows.length; i++) {
+                html += '<tr>' + previewRows[i].map(cell => `<td class="font-mono">${cell}</td>`).join('') + '</tr>';
+            }
+            html += '</tbody>';
+            previewTable.innerHTML = html;
+            previewContainer.classList.remove('d-none');
+        };
+        reader.readAsText(file.slice(0, 8192));
+    }
+</script>
 {% endblock %}

@@ -1,190 +1,460 @@
 {% extends 'detector/base.html' %}
 
-{% block title %}Live Sensor Simulator - Weather Anomaly Detection{% endblock %}
+{% block title %}Live Sensor Simulator — WeatherSense AI{% endblock %}
+
+{% block extra_head %}
+<style>
+    .preset-chip {
+        border: 1px solid var(--border-color);
+        background: var(--bg-subtle);
+        color: var(--text-main);
+        font-size: 0.78rem;
+        font-weight: 600;
+        padding: 0.35rem 0.75rem;
+        border-radius: 999px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+
+    .preset-chip:hover {
+        transform: translateY(-2px);
+        border-color: var(--primary);
+        color: var(--primary);
+    }
+
+    .preset-chip.danger-chip:hover {
+        border-color: var(--danger);
+        color: var(--danger);
+        background: rgba(239, 68, 68, 0.08);
+    }
+
+    .gauge-ring {
+        width: 168px;
+        height: 168px;
+        position: relative;
+        margin: 0 auto;
+    }
+
+    .gauge-svg {
+        transform: rotate(-90deg);
+        width: 100%;
+        height: 100%;
+    }
+
+    .gauge-bg {
+        fill: none;
+        stroke: var(--bg-subtle);
+        stroke-width: 12;
+    }
+
+    .gauge-progress {
+        fill: none;
+        stroke: #10b981;
+        stroke-width: 12;
+        stroke-linecap: round;
+        stroke-dasharray: 440;
+        stroke-dashoffset: 440;
+        transition: stroke-dashoffset 0.75s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.4s ease;
+    }
+
+    .gauge-center {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .verdict-card {
+        transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .form-range::-webkit-slider-thumb {
+        transition: transform 0.15s ease;
+    }
+
+    .form-range:active::-webkit-slider-thumb {
+        transform: scale(1.25);
+    }
+</style>
+{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
-    <div class="col-12 col-lg-9">
-        <div class="mb-4 text-center">
-            <h2 class="fw-bold text-dark">Interactive Sensor Simulator</h2>
-            <p class="text-muted">Test individual custom sensor readings in real-time against the trained ML model</p>
+    <div class="col-12 col-xl-11">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 animate-fade-up" style="--delay: 0ms;">
+            <div>
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 mb-1">
+                    <i class="bi bi-cpu me-1"></i> Real-Time Inference Playground
+                </span>
+                <h2 class="fw-extrabold mb-0">Interactive Sensor Simulator</h2>
+                <p class="text-muted small mb-0">Adjust meteorological sliders to test Isolation Forest & LSTM anomaly scoring in real time</p>
+            </div>
+            <div class="form-check form-switch modern-card px-4 py-2 d-flex align-items-center gap-2">
+                <input class="form-check-input ms-0" type="checkbox" id="liveAutoSwitch" checked>
+                <label class="form-check-label fw-semibold small ms-2" for="liveAutoSwitch">
+                    <span class="pulse-dot me-1"></span> Live Auto-Evaluate
+                </label>
+            </div>
         </div>
 
         <div class="row g-4">
-            <div class="col-12 col-md-6">
+            <!-- Left Column: Sliders & Presets -->
+            <div class="col-12 col-lg-5 animate-fade-up" style="--delay: 80ms;">
                 <div class="modern-card p-4 h-100">
-                    <h5 class="fw-bold mb-3"><i class="bi bi-sliders2 me-2 text-primary"></i>Enter Sensor Telemetry</h5>
+                    <h5 class="fw-bold mb-3"><i class="bi bi-sliders2 me-2 text-primary"></i>Sensor Inputs</h5>
                     <form method="post" id="simulatorForm">
                         {% csrf_token %}
-                        
+
                         <div class="mb-3">
-                            <label class="form-label small fw-semibold text-muted">Reading Timestamp</label>
-                            <input type="text" name="timestamp" id="inputTimestamp" class="form-control font-mono" value="2026-11-22 12:00:00">
+                            <label class="form-label small fw-semibold text-muted">Timestamp</label>
+                            <input type="text" name="timestamp" id="inputTimestamp" class="form-control font-mono form-control-sm" value="2026-12-01 12:00:00">
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label small fw-semibold text-muted d-flex justify-content-between">
-                                <span>Temperature (°C)</span>
-                                <span id="tempVal" class="fw-bold text-primary">24.5 °C</span>
+                            <label class="form-label small fw-semibold d-flex justify-content-between">
+                                <span><i class="bi bi-thermometer-half text-danger me-1"></i>Temperature</span>
+                                <span id="tempVal" class="font-mono fw-bold text-primary">24.5 °C</span>
                             </label>
-                            <input type="range" class="form-range" name="temp" id="tempRange" min="-30" max="90" step="0.5" value="24.5">
+                            <input type="range" class="form-range sensor-slider" name="temp" id="tempRange" min="-40" max="90" step="0.5" value="24.5">
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label small fw-semibold text-muted d-flex justify-content-between">
-                                <span>Relative Humidity (%)</span>
-                                <span id="humidityVal" class="fw-bold text-primary">62 %</span>
+                            <label class="form-label small fw-semibold d-flex justify-content-between">
+                                <span><i class="bi bi-droplet-half text-info me-1"></i>Relative Humidity</span>
+                                <span id="humidityVal" class="font-mono fw-bold text-primary">62 %</span>
                             </label>
-                            <input type="range" class="form-range" name="humidity" id="humidityRange" min="0" max="160" step="1" value="62">
+                            <input type="range" class="form-range sensor-slider" name="humidity" id="humidityRange" min="0" max="160" step="1" value="62">
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label small fw-semibold text-muted d-flex justify-content-between">
-                                <span>Atmospheric Pressure (hPa)</span>
-                                <span id="pressureVal" class="fw-bold text-primary">1013 hPa</span>
+                            <label class="form-label small fw-semibold d-flex justify-content-between">
+                                <span><i class="bi bi-speedometer2 text-primary me-1"></i>Barometric Pressure</span>
+                                <span id="pressureVal" class="font-mono fw-bold text-primary">1013 hPa</span>
                             </label>
-                            <input type="range" class="form-range" name="pressure" id="pressureRange" min="0" max="1200" step="5" value="1013">
+                            <input type="range" class="form-range sensor-slider" name="pressure" id="pressureRange" min="0" max="1200" step="5" value="1013">
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label small fw-semibold text-muted d-flex justify-content-between">
-                                <span>Wind Speed (km/h)</span>
-                                <span id="windVal" class="fw-bold text-primary">14 km/h</span>
+                            <label class="form-label small fw-semibold d-flex justify-content-between">
+                                <span><i class="bi bi-wind text-warning me-1"></i>Wind Speed</span>
+                                <span id="windVal" class="font-mono fw-bold text-primary">14 km/h</span>
                             </label>
-                            <input type="range" class="form-range" name="wind" id="windRange" min="0" max="180" step="1" value="14">
+                            <input type="range" class="form-range sensor-slider" name="wind" id="windRange" min="0" max="200" step="1" value="14">
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label small fw-semibold text-muted d-flex justify-content-between">
-                                <span>Precipitation (mm)</span>
-                                <span id="rainVal" class="fw-bold text-primary">0.0 mm</span>
+                            <label class="form-label small fw-semibold d-flex justify-content-between">
+                                <span><i class="bi bi-cloud-rain text-success me-1"></i>Precipitation</span>
+                                <span id="rainVal" class="font-mono fw-bold text-primary">0.0 mm</span>
                             </label>
-                            <input type="range" class="form-range" name="rain" id="rainRange" min="0" max="150" step="0.5" value="0.0">
+                            <input type="range" class="form-range sensor-slider" name="rain" id="rainRange" min="0" max="150" step="0.5" value="0.0">
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label small fw-semibold text-muted">Model Evaluation Engine</label>
-                            <select name="model_choice" class="form-select">
-                                <option value="iforest" selected>Isolation Forest (Trained Model)</option>
-                                <option value="lstm">LSTM Sequence Drift</option>
+                            <label class="form-label small fw-semibold text-muted">Primary Model</label>
+                            <select name="model_choice" id="modelSelect" class="form-select form-select-sm">
+                                <option value="iforest" selected>Isolation Forest (Trained 200 Trees)</option>
+                                <option value="lstm">LSTM Sequence Drift Detector</option>
                             </select>
                         </div>
 
-                        <!-- Presets for fast demonstration -->
-                        <div class="mb-3">
-                            <label class="small text-muted fw-bold d-block mb-1">Quick Presets for Viva/Demo:</label>
+                        <!-- Quick Viva Presets -->
+                        <div class="mb-4">
+                            <span class="small fw-bold text-muted d-block mb-2">One-Click Scenarios for Demo:</span>
                             <div class="d-flex flex-wrap gap-2">
-                                <button type="button" class="btn btn-xs btn-outline-success btn-sm" onclick="setPreset(25, 60, 1013, 12, 0)">Normal Day</button>
-                                <button type="button" class="btn btn-xs btn-outline-danger btn-sm" onclick="setPreset(85, 30, 1010, 15, 0)">Heat Spike (85°C)</button>
-                                <button type="button" class="btn btn-xs btn-outline-danger btn-sm" onclick="setPreset(22, 50, 0, 10, 0)">Dead Pressure (0 hPa)</button>
-                                <button type="button" class="btn btn-xs btn-outline-danger btn-sm" onclick="setPreset(28, 150, 1012, 5, 20)">Impossible Humidity (150%)</button>
+                                <button type="button" class="preset-chip" onclick="applyPreset(25, 60, 1013, 12, 0)">☀️ Normal Day</button>
+                                <button type="button" class="preset-chip" onclick="applyPreset(19, 88, 1005, 22, 18)">🌧️ Rainy Storm</button>
+                                <button type="button" class="preset-chip danger-chip" onclick="applyPreset(85, 150, 0, 120, 0)">🔥 Sensor Failure</button>
+                                <button type="button" class="preset-chip danger-chip" onclick="applyPreset(85, 30, 1010, 15, 0)">🌡️ Heat Spike (85°C)</button>
+                                <button type="button" class="preset-chip danger-chip" onclick="applyPreset(22, 50, 0, 10, 0)">⚠️ Dead Pressure (0)</button>
                             </div>
                         </div>
 
-                        <button type="submit" class="btn btn-modern-primary w-100 py-2">
-                            <i class="bi bi-cpu me-2"></i>Evaluate Reading
-                        </button>
+                        <div class="d-flex gap-2">
+                            <button type="button" id="btnEvaluateNow" class="btn btn-modern-primary flex-grow-1 py-2">
+                                <i class="bi bi-lightning-fill me-1"></i>Evaluate Reading
+                            </button>
+                            <button type="button" id="btnCompareBoth" class="btn btn-outline-primary rounded-3 px-3 py-2 fw-semibold" title="Run both models side by side">
+                                <i class="bi bi-layout-split me-1"></i>Compare
+                            </button>
+                        </div>
                     </form>
                 </div>
             </div>
 
-            <!-- Result Display Column -->
-            <div class="col-12 col-md-6">
-                <div class="modern-card p-4 h-100 d-flex flex-column justify-content-between">
-                    <div>
-                        <h5 class="fw-bold mb-3"><i class="bi bi-speedometer2 me-2 text-primary"></i>Classification Output</h5>
-                        
-                        {% if result %}
-                            <div class="p-4 rounded-4 text-center mb-4 {% if result.is_anomaly %}bg-danger-subtle border border-danger{% else %}bg-success-subtle border border-success{% endif %}">
-                                {% if result.is_anomaly %}
-                                    <div class="display-5 text-danger mb-2"><i class="bi bi-exclamation-octagon-fill"></i></div>
-                                    <h3 class="fw-bold text-danger mb-1">ANOMALY DETECTED</h3>
-                                    <p class="text-danger small mb-0">The reading deviates significantly from normal historical weather patterns.</p>
-                                {% else %}
-                                    <div class="display-5 text-success mb-2"><i class="bi bi-check-circle-fill"></i></div>
-                                    <h3 class="fw-bold text-success mb-1">NORMAL READING</h3>
-                                    <p class="text-success small mb-0">The reading falls safely within legitimate multi-sensor distributions.</p>
-                                {% endif %}
-                            </div>
+            <!-- Right Column: Animated Gauge, Verdict, Comparison & Live Radar -->
+            <div class="col-12 col-lg-7 animate-fade-up" style="--delay: 140ms;">
+                <div class="row g-4 h-100">
+                    <!-- Score Gauge & Verdict -->
+                    <div class="col-12">
+                        <div class="modern-card p-4 verdict-card" id="verdictCard">
+                            <div class="row align-items-center g-4">
+                                <div class="col-sm-5 text-center">
+                                    <div class="gauge-ring">
+                                        <svg class="gauge-svg" viewBox="0 0 160 160">
+                                            <circle class="gauge-bg" cx="80" cy="80" r="70"></circle>
+                                            <circle class="gauge-progress" id="gaugeProgress" cx="80" cy="80" r="70"></circle>
+                                        </svg>
+                                        <div class="gauge-center">
+                                            <small class="text-muted text-uppercase fw-bold" style="font-size: 0.68rem;">Score</small>
+                                            <div class="fs-3 fw-extrabold font-mono" id="gaugeScoreText">0.000</div>
+                                            <small class="text-muted" style="font-size: 0.72rem;" id="gaugeModelLabel">Isolation Forest</small>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-sm-7">
+                                    <div id="verdictBadge" class="mb-2">
+                                        <span class="badge-normal"><i class="bi bi-check-circle-fill"></i> Evaluating...</span>
+                                    </div>
+                                    <h3 class="fw-extrabold mb-2" id="verdictTitle">Awaiting Telemetry</h3>
+                                    <p class="text-muted small mb-3" id="verdictDesc">
+                                        Move any sensor slider or click a preset to inspect real-time model predictions.
+                                    </p>
 
-                            <div class="border rounded-3 p-3 bg-light">
-                                <h6 class="fw-bold mb-2">Detailed Telemetry Output:</h6>
-                                <div class="d-flex justify-content-between py-1 border-bottom small">
-                                    <span class="text-muted">Model Used:</span>
-                                    <strong>{{ result.model }}</strong>
-                                </div>
-                                <div class="d-flex justify-content-between py-1 border-bottom small">
-                                    <span class="text-muted">Anomaly Score:</span>
-                                    <strong class="{% if result.is_anomaly %}text-danger{% else %}text-success{% endif %} font-mono">{{ result.score }}</strong>
-                                </div>
-                                <div class="d-flex justify-content-between py-1 border-bottom small">
-                                    <span class="text-muted">Temperature:</span>
-                                    <span>{{ result.temp }} °C</span>
-                                </div>
-                                <div class="d-flex justify-content-between py-1 border-bottom small">
-                                    <span class="text-muted">Relative Humidity:</span>
-                                    <span>{{ result.humidity }} %</span>
-                                </div>
-                                <div class="d-flex justify-content-between py-1 border-bottom small">
-                                    <span class="text-muted">Barometric Pressure:</span>
-                                    <span>{{ result.pressure }} hPa</span>
-                                </div>
-                                <div class="d-flex justify-content-between py-1 border-bottom small">
-                                    <span class="text-muted">Wind Velocity:</span>
-                                    <span>{{ result.wind }} km/h</span>
-                                </div>
-                                <div class="d-flex justify-content-between py-1 small">
-                                    <span class="text-muted">Rainfall:</span>
-                                    <span>{{ result.rain }} mm</span>
+                                    <!-- Side-by-side Dual Model Comparison Drawer -->
+                                    <div id="comparisonPanel" class="d-none border-top pt-3 mt-2" style="border-color: var(--border-color) !important;">
+                                        <div class="small fw-bold text-muted mb-2"><i class="bi bi-layout-split me-1"></i>Side-by-Side Model Verdict</div>
+                                        <div class="row g-2">
+                                            <div class="col-6">
+                                                <div class="p-2 rounded-3 bg-light border text-center">
+                                                    <small class="d-block text-muted">Isolation Forest</small>
+                                                    <strong id="compIFVerdict" class="small"></strong>
+                                                    <div class="font-mono small text-muted" id="compIFScore"></div>
+                                                </div>
+                                            </div>
+                                            <div class="col-6">
+                                                <div class="p-2 rounded-3 bg-light border text-center">
+                                                    <small class="d-block text-muted">LSTM Sequence</small>
+                                                    <strong id="compLSTMVerdict" class="small"></strong>
+                                                    <div class="font-mono small text-muted" id="compLSTMScore"></div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
-
-                        {% else %}
-                            <div class="text-center py-5 text-muted">
-                                <i class="bi bi-sliders text-secondary display-4 d-block mb-3"></i>
-                                <h6 class="fw-bold">Ready to Simulate</h6>
-                                <p class="small">Adjust the sliders on the left or click one of the quick presets, then click <strong>Evaluate Reading</strong>.</p>
-                            </div>
-                        {% endif %}
+                        </div>
                     </div>
 
-                    <div class="small text-muted border-top pt-3 mt-3">
-                        <i class="bi bi-info-circle me-1"></i>
-                        The model evaluates correlations across all 5 sensors simultaneously, catching anomalies even when each single metric appears borderline acceptable.
+                    <!-- Live Multi-Sensor Radar Chart -->
+                    <div class="col-12">
+                        <div class="modern-card p-4">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <div>
+                                    <h6 class="fw-bold mb-0">Live Sensor Envelope (Normalized Profile)</h6>
+                                    <small class="text-muted">Compares your simulated reading against typical normal climate bounds</small>
+                                </div>
+                            </div>
+                            <div style="height: 250px; position: relative;">
+                                <canvas id="radarChart"></canvas>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
-
     </div>
 </div>
 {% endblock %}
 
 {% block extra_js %}
 <script>
+    const csrfToken = '{{ csrf_token }}';
     const tempRange = document.getElementById('tempRange');
     const humidityRange = document.getElementById('humidityRange');
     const pressureRange = document.getElementById('pressureRange');
     const windRange = document.getElementById('windRange');
     const rainRange = document.getElementById('rainRange');
+    const modelSelect = document.getElementById('modelSelect');
+    const liveAutoSwitch = document.getElementById('liveAutoSwitch');
 
-    tempRange.addEventListener('input', (e) => document.getElementById('tempVal').innerText = `${e.target.value} °C`);
-    humidityRange.addEventListener('input', (e) => document.getElementById('humidityVal').innerText = `${e.target.value} %`);
-    pressureRange.addEventListener('input', (e) => document.getElementById('pressureVal').innerText = `${e.target.value} hPa`);
-    windRange.addEventListener('input', (e) => document.getElementById('windVal').innerText = `${e.target.value} km/h`);
-    rainRange.addEventListener('input', (e) => document.getElementById('rainVal').innerText = `${e.target.value} mm`);
-
-    function setPreset(temp, hum, press, wind, rain) {
-        tempRange.value = temp;
-        document.getElementById('tempVal').innerText = `${temp} °C`;
-        humidityRange.value = hum;
-        document.getElementById('humidityVal').innerText = `${hum} %`;
-        pressureRange.value = press;
-        document.getElementById('pressureVal').innerText = `${press} hPa`;
-        windRange.value = wind;
-        document.getElementById('windVal').innerText = `${wind} km/h`;
-        rainRange.value = rain;
-        document.getElementById('rainVal').innerText = `${rain} mm`;
+    // Radar Chart Setup (Normalized 0-100 scale for multi-sensor intuition)
+    function normalizeForRadar(t, h, p, w, r) {
+        return [
+            Math.min(100, Math.max(0, ((t + 20) / 100) * 100)),
+            Math.min(100, Math.max(0, (h / 150) * 100)),
+            Math.min(100, Math.max(0, (p / 1200) * 100)),
+            Math.min(100, Math.max(0, (w / 150) * 100)),
+            Math.min(100, Math.max(0, (r / 100) * 100)),
+        ];
     }
+
+    const radarChart = new Chart(document.getElementById('radarChart').getContext('2d'), {
+        type: 'radar',
+        data: {
+            labels: ['Temperature', 'Humidity', 'Pressure', 'Wind', 'Rain'],
+            datasets: [
+                {
+                    label: 'Simulated Sensor',
+                    data: normalizeForRadar(24.5, 62, 1013, 14, 0),
+                    backgroundColor: 'rgba(79, 70, 229, 0.22)',
+                    borderColor: '#4f46e5',
+                    borderWidth: 2,
+                    pointBackgroundColor: '#4f46e5'
+                },
+                {
+                    label: 'Typical Normal Baseline',
+                    data: normalizeForRadar(24, 60, 1013, 12, 2),
+                    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+                    borderColor: '#10b981',
+                    borderDash: [5, 5],
+                    borderWidth: 1.5,
+                    pointRadius: 2
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                r: {
+                    min: 0,
+                    max: 100,
+                    ticks: { display: false }
+                }
+            },
+            plugins: { legend: { position: 'bottom' } }
+        }
+    });
+
+    function syncLabelsAndRadar() {
+        const t = parseFloat(tempRange.value);
+        const h = parseFloat(humidityRange.value);
+        const p = parseFloat(pressureRange.value);
+        const w = parseFloat(windRange.value);
+        const r = parseFloat(rainRange.value);
+
+        document.getElementById('tempVal').innerText = `${t} °C`;
+        document.getElementById('humidityVal').innerText = `${h} %`;
+        document.getElementById('pressureVal').innerText = `${p} hPa`;
+        document.getElementById('windVal').innerText = `${w} km/h`;
+        document.getElementById('rainVal').innerText = `${r} mm`;
+
+        radarChart.data.datasets[0].data = normalizeForRadar(t, h, p, w, r);
+        radarChart.update('none');
+    }
+
+    function updateGaugeAndVerdict(result, modelName) {
+        const score = parseFloat(result.score);
+        const isAnomaly = Boolean(result.is_anomaly);
+        const gauge = document.getElementById('gaugeProgress');
+
+        // Map score (~0.35 - 0.85 for iForest or 0 - 5 for LSTM) to 0..1 fill
+        const normalizedFill = modelSelect.value === 'lstm'
+            ? Math.min(1, Math.max(0.08, score / 4.5))
+            : Math.min(1, Math.max(0.08, (score - 0.3) / 0.45));
+
+        const circumference = 440;
+        gauge.style.strokeDashoffset = circumference * (1 - normalizedFill);
+        gauge.style.stroke = isAnomaly ? '#ef4444' : '#10b981';
+
+        document.getElementById('gaugeScoreText').innerText = score.toFixed(4);
+        document.getElementById('gaugeModelLabel').innerText = modelName;
+
+        const badge = document.getElementById('verdictBadge');
+        const title = document.getElementById('verdictTitle');
+        const desc = document.getElementById('verdictDesc');
+        const card = document.getElementById('verdictCard');
+
+        if (isAnomaly) {
+            badge.innerHTML = '<span class="badge-anomaly"><span class="pulse-danger-dot"></span> ANOMALY FLAGGED</span>';
+            title.innerText = 'Abnormal Sensor Telemetry';
+            title.className = 'fw-extrabold mb-2 text-danger';
+            desc.innerText = 'This combination of sensor values lies outside historical climate patterns and is isolated rapidly by the model.';
+            card.style.borderColor = 'rgba(239, 68, 68, 0.5)';
+            radarChart.data.datasets[0].borderColor = '#ef4444';
+            radarChart.data.datasets[0].backgroundColor = 'rgba(239, 68, 68, 0.22)';
+        } else {
+            badge.innerHTML = '<span class="badge-normal"><i class="bi bi-check-circle-fill"></i> HEALTHY TELEMETRY</span>';
+            title.innerText = 'Normal Weather Reading';
+            title.className = 'fw-extrabold mb-2 text-success';
+            desc.innerText = 'All 5 sensor readings align coherently with expected atmospheric patterns.';
+            card.style.borderColor = 'rgba(16, 185, 129, 0.4)';
+            radarChart.data.datasets[0].borderColor = '#4f46e5';
+            radarChart.data.datasets[0].backgroundColor = 'rgba(79, 70, 229, 0.22)';
+        }
+        radarChart.update();
+    }
+
+    async function runLivePrediction(compareBoth = false) {
+        const payload = {
+            timestamp: document.getElementById('inputTimestamp').value || '2026-12-01 12:00:00',
+            temp: parseFloat(tempRange.value),
+            humidity: parseFloat(humidityRange.value),
+            pressure: parseFloat(pressureRange.value),
+            wind: parseFloat(windRange.value),
+            rain: parseFloat(rainRange.value),
+            model_choice: modelSelect.value,
+            compare: compareBoth,
+        };
+
+        try {
+            const resp = await fetch('{% url "api_detect" %}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken,
+                },
+                body: JSON.stringify(payload)
+            });
+            const data = await resp.json();
+
+            if (compareBoth && data.iforest && data.lstm) {
+                const primary = modelSelect.value === 'lstm' ? data.lstm[0] : data.iforest[0];
+                const label = modelSelect.value === 'lstm' ? 'LSTM Sequence' : 'Isolation Forest';
+                updateGaugeAndVerdict(primary, label);
+
+                document.getElementById('comparisonPanel').classList.remove('d-none');
+                const ifRes = data.iforest[0];
+                const lsRes = data.lstm[0];
+
+                document.getElementById('compIFVerdict').innerHTML = ifRes.is_anomaly
+                    ? '<span class="text-danger">Anomaly</span>' : '<span class="text-success">Normal</span>';
+                document.getElementById('compIFScore').innerText = 'Score: ' + parseFloat(ifRes.score).toFixed(4);
+
+                document.getElementById('compLSTMVerdict').innerHTML = lsRes.is_anomaly
+                    ? '<span class="text-danger">Anomaly</span>' : '<span class="text-success">Normal</span>';
+                document.getElementById('compLSTMScore').innerText = 'Score: ' + parseFloat(lsRes.score).toFixed(4);
+            } else if (Array.isArray(data) && data.length > 0) {
+                const label = modelSelect.value === 'lstm' ? 'LSTM Sequence' : 'Isolation Forest';
+                updateGaugeAndVerdict(data[0], label);
+            }
+        } catch (err) {
+            console.error('Prediction request failed:', err);
+        }
+    }
+
+    let debounceTimer;
+    document.querySelectorAll('.sensor-slider').forEach(slider => {
+        slider.addEventListener('input', () => {
+            syncLabelsAndRadar();
+            if (liveAutoSwitch.checked) {
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(() => runLivePrediction(false), 120);
+            }
+        });
+    });
+
+    modelSelect.addEventListener('change', () => runLivePrediction(false));
+    document.getElementById('btnEvaluateNow').addEventListener('click', () => runLivePrediction(false));
+    document.getElementById('btnCompareBoth').addEventListener('click', () => runLivePrediction(true));
+
+    function applyPreset(t, h, p, w, r) {
+        tempRange.value = t;
+        humidityRange.value = h;
+        pressureRange.value = p;
+        windRange.value = w;
+        rainRange.value = r;
+        syncLabelsAndRadar();
+        runLivePrediction(true);
+    }
+
+    // Initial evaluation on load
+    document.addEventListener('DOMContentLoaded', () => {
+        syncLabelsAndRadar();
+        runLivePrediction(false);
+    });
 </script>
 {% endblock %}
