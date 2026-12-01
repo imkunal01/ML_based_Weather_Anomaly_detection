@@ -459,7 +459,19 @@
         const banner = document.getElementById('modalStatusBanner');
         if (rec.is_anomaly) {
             banner.className = 'p-3 rounded-3 text-center mb-3 bg-danger-subtle text-danger border border-danger';
-            const reasonText = rec.reason || 'Flagged as out-of-distribution sensor telemetry';
+            let reasonText = rec.reason;
+            if (!reasonText) {
+                const parts = [];
+                const t = parseFloat(rec.temp), h = parseFloat(rec.humidity), p = parseFloat(rec.pressure), w = parseFloat(rec.wind), rn = parseFloat(rec.rain);
+                if (t > 60) parts.push('Extreme heat (> 60 °C)');
+                else if (t < -15) parts.push('Extreme cold (< -15 °C)');
+                if (h < 0 || h > 100) parts.push('Humidity out of range (0–100%)');
+                if (p < 800 || p > 1100) parts.push('Pressure out of range (800–1100 hPa)');
+                if (w < 0 || w > 90) parts.push('Extreme wind (> 90 km/h)');
+                if (rn < 0 || rn > 500) parts.push('Rain out of range (0–500 mm)');
+                if (rn > 2.0 && h < 50.0) parts.push('Heavy rain in dry air (rain > 2 mm & humidity < 50%)');
+                reasonText = parts.length ? parts.join('; ') : 'Out-of-distribution ML pattern';
+            }
             banner.innerHTML = `<i class="bi bi-exclamation-octagon-fill fs-4 d-block mb-1"></i><strong>ANOMALY DETECTED</strong><div class="small mt-1">${reasonText}</div>`;
         } else {
             banner.className = 'p-3 rounded-3 text-center mb-3 bg-success-subtle text-success border border-success';
