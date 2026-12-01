@@ -466,6 +466,26 @@
             color: var(--text-muted);
             font-size: 0.86rem;
         }
+        /* Interactive UI polish & animations */
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .modern-card {
+            animation: fadeSlideUp 0.35s ease-out both;
+            transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+        }
+        .modern-card-hover:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 28px rgba(13, 110, 253, 0.12) !important;
+            border-color: rgba(13, 110, 253, 0.35) !important;
+        }
+        .btn {
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .btn:active {
+            transform: scale(0.97);
+        }
     </style>
     {% block extra_head %}{% endblock %}
 </head>
