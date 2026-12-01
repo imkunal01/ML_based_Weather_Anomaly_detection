@@ -1,9 +1,10 @@
 from django.shortcuts import render, redirect
 from django.contrib import messages
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpResponse
 from django.db.models import Avg
 from django.db.utils import OperationalError
 from pathlib import Path
+import csv
 import json
 import pandas as pd
 import datetime
@@ -20,13 +21,15 @@ def dashboard_view(request):
         readings = WeatherReading.objects.all()
         total_count = readings.count()
     except OperationalError:
-        # Auto-run migrate if table doesn't exist yet on Render
         from django.core.management import call_command
         call_command('migrate', interactive=False)
         readings = WeatherReading.objects.all()
         total_count = readings.count()
 
-    anomaly_count = readings.filter(is_anomaly=True).count()
+    anomaly_qs = readings.filter(is_anomaly=True)
+    normal_qs = readings.filter(is_anomaly=False)
+
+    anomaly_count = anomaly_qs.count()
     normal_count = total_count - anomaly_count
     anomaly_percent = round((anomaly_count / total_count * 100), 2) if total_count > 0 else 0.0
 
@@ -34,26 +37,35 @@ def dashboard_view(request):
     avg_humidity = readings.aggregate(Avg('humidity'))['humidity__avg']
     avg_pressure = readings.aggregate(Avg('pressure'))['pressure__avg']
     avg_wind = readings.aggregate(Avg('wind'))['wind__avg']
+    avg_rain = readings.aggregate(Avg('rain'))['rain__avg']
 
-    # Top anomalies sorted by anomaly score descending
-    top_anomalies = readings.filter(is_anomaly=True).order_by('-score')[:25]
-    
-    # Recent readings for the table preview
-    recent_readings = readings[:30]
+    # Compare normal vs anomaly feature averages for interactive radar/bar visualization
+    normal_avgs = normal_qs.aggregate(
+        temp=Avg('temp'), humidity=Avg('humidity'), pressure=Avg('pressure'), wind=Avg('wind'), rain=Avg('rain')
+    )
+    anomaly_avgs = anomaly_qs.aggregate(
+        temp=Avg('temp'), humidity=Avg('humidity'), pressure=Avg('pressure'), wind=Avg('wind'), rain=Avg('rain')
+    )
 
-    # Chart data series
+    top_anomalies = anomaly_qs.order_by('-score')[:50]
+    all_readings_list = list(readings[:300])
+
     chart_data = {
         'timestamps': [r.timestamp for r in readings],
         'temps': [round(r.temp, 2) for r in readings],
         'humidities': [round(r.humidity, 2) for r in readings],
         'pressures': [round(r.pressure, 2) for r in readings],
         'winds': [round(r.wind, 2) for r in readings],
+        'rains': [round(r.rain, 2) for r in readings],
         'is_anomalies': [bool(r.is_anomaly) for r in readings],
         'scores': [round(r.score, 4) for r in readings],
+        'normal_avgs': [round(normal_avgs[f] or 0, 2) for f in FEATURES],
+        'anomaly_avgs': [round(anomaly_avgs[f] or 0, 2) for f in FEATURES],
     }
 
-    # Current model in use
-    current_model = readings.first().model_type if readings.exists() else "Isolation Forest"
+    first_reading = readings.first()
+    current_model = first_reading.model_type if first_reading else "Isolation Forest"
+    batch_name = first_reading.batch_name if first_reading else "No Dataset"
 
     context = {
         'total_count': total_count,
@@ -64,12 +76,72 @@ def dashboard_view(request):
         'avg_humidity': round(avg_humidity, 1) if avg_humidity is not None else 0,
         'avg_pressure': round(avg_pressure, 1) if avg_pressure is not None else 0,
         'avg_wind': round(avg_wind, 1) if avg_wind is not None else 0,
+        'avg_rain': round(avg_rain, 1) if avg_rain is not None else 0,
         'top_anomalies': top_anomalies,
-        'recent_readings': recent_readings,
+        'recent_readings': all_readings_list,
         'chart_data_json': json.dumps(chart_data),
         'current_model': current_model,
+        'batch_name': batch_name,
     }
     return render(request, 'detector/dashboard.html', context)
+
+
+def switch_model_view(request):
+    """Re-runs the selected ML model on the currently loaded readings right from the dashboard."""
+    if request.method == 'POST':
+        model_choice = request.POST.get('model_choice', 'iforest')
+        readings = WeatherReading.objects.all()
+        if not readings.exists():
+            messages.warning(request, "Load a dataset first before switching models.")
+            return redirect('dashboard')
+
+        batch_name = readings.first().batch_name
+        df = pd.DataFrame(list(readings.values('id', 'timestamp', 'temp', 'humidity', 'pressure', 'wind', 'rain')))
+
+        model_display_name = "LSTM Sequence Detector" if model_choice == "lstm" else "Isolation Forest"
+        try:
+            result_df = run_prediction(df[REQUIRED_COLUMNS], model_choice=model_choice)
+        except Exception as e:
+            messages.error(request, f"Could not switch model: {str(e)}")
+            return redirect('dashboard')
+
+        reading_map = {r.id: r for r in readings}
+        to_update = []
+        for idx, row in result_df.iterrows():
+            obj = reading_map[df.loc[idx, 'id']]
+            obj.is_anomaly = bool(row['is_anomaly'])
+            obj.score = float(row['score'])
+            obj.model_type = model_display_name
+            obj.batch_name = batch_name
+            to_update.append(obj)
+
+        WeatherReading.objects.bulk_update(to_update, ['is_anomaly', 'score', 'model_type'])
+        anomalies_detected = sum(1 for o in to_update if o.is_anomaly)
+        messages.success(
+            request,
+            f"Switched model to {model_display_name}: detected {anomalies_detected} anomalies across {len(to_update)} readings."
+        )
+    return redirect('dashboard')
+
+
+def export_anomalies_csv(request):
+    """Exports detected anomalies (or all readings) as a downloadable CSV report."""
+    scope = request.GET.get('scope', 'anomalies')
+    readings = WeatherReading.objects.all()
+    if scope == 'anomalies':
+        readings = readings.filter(is_anomaly=True).order_by('-score')
+        filename = "detected_weather_anomalies.csv"
+    else:
+        filename = "analyzed_weather_readings.csv"
+
+    response = HttpResponse(content_type='text/csv')
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+
+    writer = csv.writer(response)
+    writer.writerow(['timestamp', 'temp', 'humidity', 'pressure', 'wind', 'rain', 'is_anomaly', 'score', 'model_type'])
+    for r in readings:
+        writer.writerow([r.timestamp, r.temp, r.humidity, r.pressure, r.wind, r.rain, r.is_anomaly, round(r.score, 6), r.model_type])
+    return response
 
 
 def upload_view(request):
@@ -106,13 +178,13 @@ def upload_view(request):
                 df.loc[90, 'humidity'] = 160.0
                 df.loc[110, 'temp'] = 88.0
                 df.loc[125, 'wind'] = 180.0
-            source_name = "Sensor Fault Simulation (with Injected Outliers)"
+            source_name = "Sensor Fault Simulation (Injected Outliers)"
 
         else:
             if 'csv_file' not in request.FILES:
                 messages.error(request, "Please choose a CSV file to upload.")
                 return redirect('upload')
-            
+
             uploaded_file = request.FILES['csv_file']
             if not uploaded_file.name.endswith('.csv'):
                 messages.error(request, f"Invalid format: '{uploaded_file.name}'. Only valid .csv files are supported.")
@@ -171,8 +243,8 @@ def upload_view(request):
 
         anomalies_detected = sum(1 for obj in reading_objects if obj.is_anomaly)
         messages.success(
-            request, 
-            f"Successfully analyzed {len(reading_objects)} records with {model_display_name}! Detected {anomalies_detected} anomalies."
+            request,
+            f"Analyzed {len(reading_objects)} records with {model_display_name} — {anomalies_detected} anomalies flagged."
         )
         return redirect('dashboard')
 
@@ -202,10 +274,10 @@ def single_predict_view(request):
             }
             df = pd.DataFrame(sample_dict)
             res = run_prediction(df, model_choice=model_choice)
-            
+
             is_anomaly = bool(res['is_anomaly'].iloc[0])
             score = float(res['score'].iloc[0])
-            model_name = "LSTM Sequence" if model_choice == "lstm" else "Isolation Forest"
+            model_name = "LSTM Sequence Detector" if model_choice == "lstm" else "Isolation Forest"
 
             prediction_result = {
                 'timestamp': timestamp,
@@ -225,13 +297,32 @@ def single_predict_view(request):
 
 
 def live_api_view(request):
-    """JSON API endpoint mimicking microservice for frontend or asynchronous requests."""
+    """JSON API endpoint supporting single/batch prediction and dual-model comparison."""
     if request.method == 'POST':
         try:
             body = json.loads(request.body)
-            rows = body if isinstance(body, list) else [body]
+            model_choice = 'iforest'
+            compare_both = False
+
+            if isinstance(body, dict) and 'rows' in body:
+                rows = body['rows']
+                model_choice = body.get('model_choice', 'iforest')
+                compare_both = bool(body.get('compare', False))
+            elif isinstance(body, dict):
+                model_choice = body.pop('model_choice', 'iforest')
+                compare_both = bool(body.pop('compare', False))
+                rows = [body]
+            else:
+                rows = body
+
             df = pd.DataFrame(rows)
-            res = run_prediction(df)
+
+            if compare_both:
+                iforest_res = run_prediction(df, model_choice='iforest').to_dict(orient='records')
+                lstm_res = run_prediction(df, model_choice='lstm').to_dict(orient='records')
+                return JsonResponse({'iforest': iforest_res, 'lstm': lstm_res})
+
+            res = run_prediction(df, model_choice=model_choice)
             return JsonResponse(res.to_dict(orient='records'), safe=False)
         except Exception as e:
             return JsonResponse({'error': str(e)}, status=400)
