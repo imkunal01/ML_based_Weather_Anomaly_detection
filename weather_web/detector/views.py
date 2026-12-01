@@ -161,6 +161,22 @@ def upload_view(request):
             df = pd.read_csv(sample_path)
             source_name = "Standard Sample (ml/data/sample.csv)"
 
+        elif action == 'load_mixed':
+            sample_path = REPO_DIR / 'ml' / 'data' / 'sample_mixed.csv'
+            if not sample_path.exists():
+                messages.error(request, "Mixed sample file not found in ml/data/sample_mixed.csv")
+                return redirect('upload')
+            df = pd.read_csv(sample_path)
+            source_name = "Mixed Sample — Few Anomalies (ml/data/sample_mixed.csv)"
+
+        elif action == 'load_all_anomalies':
+            sample_path = REPO_DIR / 'ml' / 'data' / 'sample_all_anomalies.csv'
+            if not sample_path.exists():
+                messages.error(request, "100% anomaly sample file not found in ml/data/sample_all_anomalies.csv")
+                return redirect('upload')
+            df = pd.read_csv(sample_path)
+            source_name = "100% Anomaly Stress Test (ml/data/sample_all_anomalies.csv)"
+
         elif action == 'load_faulty':
             sample_path = REPO_DIR / 'ml' / 'data' / 'sample.csv'
             if not sample_path.exists():
