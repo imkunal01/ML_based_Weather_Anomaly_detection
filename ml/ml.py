@@ -73,8 +73,37 @@ def predict(df):
     )
     result_df["is_anomaly"] = (raw_predictions == -1) | out_of_bounds
     result_df["score"] = scores.astype(float)
+    result_df["anomaly_reason"] = _build_anomaly_reasons(result_df)
 
     return result_df
+
+
+def _build_anomaly_reasons(df):
+    """Return a Series of human-readable anomaly reasons for each row."""
+    reasons = []
+    for _, row in df.iterrows():
+        if not row["is_anomaly"]:
+            reasons.append("")
+            continue
+        parts = []
+        if row["temp"] > 60:
+            parts.append("Extreme heat (> 60 °C)")
+        elif row["temp"] < -15:
+            parts.append("Extreme cold (< -15 °C)")
+        if row["humidity"] < 0 or row["humidity"] > 100:
+            parts.append("Humidity out of range (0–100%)")
+        if row["pressure"] < 800 or row["pressure"] > 1100:
+            parts.append("Pressure out of range (800–1100 hPa)")
+        if row["wind"] < 0 or row["wind"] > 90:
+            parts.append("Extreme wind (> 90 km/h)")
+        if row["rain"] < 0 or row["rain"] > 500:
+            parts.append("Rain out of range (0–500 mm)")
+        if row["rain"] > 2.0 and row["humidity"] < 50.0:
+            parts.append("Heavy rain in dry air (rain > 2 mm & humidity < 50%)")
+        if not parts:
+            parts.append("Out-of-distribution ML pattern")
+        reasons.append("; ".join(parts))
+    return pd.Series(reasons, index=df.index)
 
 
 if __name__ == "__main__":
