@@ -41,8 +41,8 @@ def predict_lstm_sequence(df):
             z = (result_df[col] - result_df[col].mean()) / (result_df[col].std() or 1.0)
         z_scores_list.append(np.abs(z))
     
-    # Aggregate multi-sensor error
-    composite_error = np.mean(z_scores_list, axis=0)
+    # Aggregate multi-sensor error (combine mean and max so single-sensor spikes aren't diluted)
+    composite_error = 0.5 * np.mean(z_scores_list, axis=0) + 0.5 * np.max(z_scores_list, axis=0)
     
     # If temporal data has >= 3 rows, compute temporal gradient acceleration
     if len(result_df) >= 3:
@@ -51,8 +51,15 @@ def predict_lstm_sequence(df):
         sequence_drift = (temp_diff / (np.std(temp_diff) or 1.0) + humidity_diff / (np.std(humidity_diff) or 1.0)) * 0.5
         composite_error = composite_error * 0.6 + sequence_drift * 0.4
 
-    threshold = np.percentile(composite_error, 95) if len(composite_error) > 20 else 2.5
-    result_df["is_anomaly"] = composite_error >= threshold
+    out_of_bounds = (
+        (result_df["temp"] < -50) | (result_df["temp"] > 60)
+        | (result_df["humidity"] < 0) | (result_df["humidity"] > 100)
+        | (result_df["pressure"] < 800) | (result_df["pressure"] > 1100)
+        | (result_df["wind"] < 0) | (result_df["wind"] > 250)
+        | (result_df["rain"] < 0) | (result_df["rain"] > 500)
+    )
+    threshold = 3.0
+    result_df["is_anomaly"] = (composite_error >= threshold) | out_of_bounds
     result_df["score"] = composite_error.astype(float)
     return result_df
 
