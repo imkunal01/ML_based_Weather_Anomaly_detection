@@ -356,7 +356,8 @@
                             data-wind="{{ r.wind }}"
                             data-rain="{{ r.rain }}"
                             data-score="{{ r.score|floatformat:4 }}"
-                            data-isanomaly="{{ r.is_anomaly|yesno:'true,false' }}">
+                            data-isanomaly="{{ r.is_anomaly|yesno:'true,false' }}"
+                            data-reason="{{ r.anomaly_reason|default:'' }}">
                             <td class="font-mono fw-semibold">{{ r.timestamp }}</td>
                             <td>
                                 <span class="badge {% if r.temp > 45 or r.temp < -20 %}bg-danger{% else %}bg-secondary-subtle text-dark{% endif %}">
@@ -458,7 +459,8 @@
         const banner = document.getElementById('modalStatusBanner');
         if (rec.is_anomaly) {
             banner.className = 'p-3 rounded-3 text-center mb-3 bg-danger-subtle text-danger border border-danger';
-            banner.innerHTML = '<i class="bi bi-exclamation-octagon-fill fs-4 d-block mb-1"></i><strong>ANOMALY DETECTED</strong><div class="small">Flagged as out-of-distribution sensor telemetry</div>';
+            const reasonText = rec.reason || 'Flagged as out-of-distribution sensor telemetry';
+            banner.innerHTML = `<i class="bi bi-exclamation-octagon-fill fs-4 d-block mb-1"></i><strong>ANOMALY DETECTED</strong><div class="small mt-1">${reasonText}</div>`;
         } else {
             banner.className = 'p-3 rounded-3 text-center mb-3 bg-success-subtle text-success border border-success';
             banner.innerHTML = '<i class="bi bi-check-circle-fill fs-4 d-block mb-1"></i><strong>NORMAL TELEMETRY</strong><div class="small">Consistent with historical weather patterns</div>';
@@ -747,6 +749,7 @@
                 rain: row.dataset.rain,
                 score: row.dataset.score,
                 is_anomaly: row.dataset.isanomaly === 'true',
+                reason: row.dataset.reason || '',
             });
         });
     });
