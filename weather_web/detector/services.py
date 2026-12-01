@@ -62,6 +62,8 @@ def predict_lstm_sequence(df):
     threshold = 3.0
     result_df["is_anomaly"] = (composite_error >= threshold) | out_of_bounds
     result_df["score"] = composite_error.astype(float)
+    from ml.ml import _build_anomaly_reasons
+    result_df["anomaly_reason"] = _build_anomaly_reasons(result_df)
     return result_df
 
 
