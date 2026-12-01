@@ -64,6 +64,17 @@
         padding: 0.85rem;
         text-align: center;
     }
+    .anom-banner-anim { position: relative; overflow: hidden; }
+    .anom-fx-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; opacity: 0.45; }
+    .anom-fx-rain span { position: absolute; top: -18px; width: 2px; height: 14px; background: #0d6efd; border-radius: 2px; animation: rainFall 0.8s linear infinite; }
+    .anom-fx-snow span { position: absolute; top: -14px; font-size: 13px; color: #0dcaf0; animation: snowFall 2.2s linear infinite; }
+    .anom-fx-wind span { position: absolute; left: -40px; height: 2px; width: 38px; background: #dc3545; border-radius: 2px; animation: windSweep 0.9s linear infinite; }
+    .anom-fx-heat { background: radial-gradient(circle at 50% 30%, rgba(255, 193, 7, 0.35), transparent 65%); animation: heatPulse 1.4s ease-in-out infinite; }
+    .anom-fx-radar { background: radial-gradient(circle at 50% 50%, rgba(220, 53, 69, 0.28), transparent 65%); animation: heatPulse 1.2s ease-in-out infinite; }
+    @keyframes rainFall { to { transform: translateY(130px); } }
+    @keyframes snowFall { to { transform: translateY(130px) rotate(180deg); } }
+    @keyframes windSweep { to { transform: translateX(460px); } }
+    @keyframes heatPulse { 0%, 100% { opacity: 0.25; transform: scale(0.98); } 50% { opacity: 0.65; transform: scale(1.03); } }
 </style>
 {% endblock %}
 
@@ -472,7 +483,22 @@
                 if (rn > 2.0 && h < 50.0) parts.push('Heavy rain in dry air (rain > 2 mm & humidity < 50%)');
                 reasonText = parts.length ? parts.join('; ') : 'Out-of-distribution ML pattern';
             }
-            banner.innerHTML = `<i class="bi bi-exclamation-octagon-fill fs-4 d-block mb-1"></i><strong>ANOMALY DETECTED</strong><div class="small mt-1">${reasonText}</div>`;
+            banner.classList.add('anom-banner-anim');
+            const lower = reasonText.toLowerCase();
+            let fxHtml = '<div class="anom-fx-layer anom-fx-radar"></div>';
+            if (lower.includes('rain')) {
+                const drops = Array.from({length: 14}, (_, i) => `<span style="left:${6 + i * 7}%;animation-delay:${(i % 5) * 0.16}s"></span>`).join('');
+                fxHtml = `<div class="anom-fx-layer anom-fx-rain">${drops}</div>`;
+            } else if (lower.includes('cold')) {
+                const flakes = Array.from({length: 10}, (_, i) => `<span style="left:${8 + i * 9}%;animation-delay:${(i % 4) * 0.45}s">❄</span>`).join('');
+                fxHtml = `<div class="anom-fx-layer anom-fx-snow">${flakes}</div>`;
+            } else if (lower.includes('wind')) {
+                const streaks = Array.from({length: 6}, (_, i) => `<span style="top:${15 + i * 14}%;animation-delay:${i * 0.15}s"></span>`).join('');
+                fxHtml = `<div class="anom-fx-layer anom-fx-wind">${streaks}</div>`;
+            } else if (lower.includes('heat')) {
+                fxHtml = '<div class="anom-fx-layer anom-fx-heat"></div>';
+            }
+            banner.innerHTML = `${fxHtml}<div class="position-relative"><i class="bi bi-exclamation-octagon-fill fs-4 d-block mb-1"></i><strong>ANOMALY DETECTED</strong><div class="small mt-1">${reasonText}</div></div>`;
         } else {
             banner.className = 'p-3 rounded-3 text-center mb-3 bg-success-subtle text-success border border-success';
             banner.innerHTML = '<i class="bi bi-check-circle-fill fs-4 d-block mb-1"></i><strong>NORMAL TELEMETRY</strong><div class="small">Consistent with historical weather patterns</div>';
