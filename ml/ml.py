@@ -64,11 +64,12 @@ def predict(df):
 
     result_df["is_anomaly"] = bool(False)  # initialize / type safety
     out_of_bounds = (
-        (result_df["temp"] < -50) | (result_df["temp"] > 60)
+        (result_df["temp"] < -15) | (result_df["temp"] > 60)
         | (result_df["humidity"] < 0) | (result_df["humidity"] > 100)
         | (result_df["pressure"] < 800) | (result_df["pressure"] > 1100)
-        | (result_df["wind"] < 0) | (result_df["wind"] > 250)
+        | (result_df["wind"] < 0) | (result_df["wind"] > 90)
         | (result_df["rain"] < 0) | (result_df["rain"] > 500)
+        | ((result_df["rain"] > 2.0) & (result_df["humidity"] < 50.0))
     )
     result_df["is_anomaly"] = (raw_predictions == -1) | out_of_bounds
     result_df["score"] = scores.astype(float)
